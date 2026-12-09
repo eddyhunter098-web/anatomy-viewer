@@ -199,6 +199,7 @@ const chatInput = document.getElementById('chat-input');
 const chatStatus = document.getElementById('chat-status');
 const CHAT_ROOM = 'Anatomy Study Room';
 const CHAT_STORAGE_KEY = 'anatomy-chat-local-v1';
+const seenChatMessageIds = new Set();
 let studentId = localStorage.getItem('anatomy-chat-student-id');
 if (!studentId) {
   studentId = window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
@@ -238,6 +239,8 @@ function appendChatMessage(message) {
   const sender = String(message.sender || 'Student');
   const text = String(message.message || '');
   if (!text) return;
+  if (message.id && seenChatMessageIds.has(message.id)) return;
+  if (message.id) seenChatMessageIds.add(message.id);
 
   const wrapper = document.createElement('div');
   wrapper.className = `chat-message${message.student_id === studentId ? ' mine' : ''}`;
@@ -268,6 +271,7 @@ if (chatChannel) {
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 let supabase = null;
+let sharedChatReady = false;
 
 async function initializeChat() {
   renderLocalChat();
@@ -294,7 +298,9 @@ async function initializeChat() {
   }
 
   chatMessagesEl.innerHTML = '';
+  seenChatMessageIds.clear();
   (data || []).forEach(appendChatMessage);
+  sharedChatReady = true;
   chatStatus.textContent = 'Connected - Anatomy Study Room';
 
   supabase
@@ -323,23 +329,32 @@ chatForm.addEventListener('submit', async (event) => {
     created_at: new Date().toISOString()
   };
 
+  chatInput.value = '';
+
+  if (sharedChatReady && supabase) {
+    chatStatus.textContent = 'Sending...';
+    const { data, error } = await supabase
+      .from('chat_messages')
+      .insert({ room: CHAT_ROOM, sender, message: text, student_id: studentId })
+      .select('id,sender,message,student_id,created_at,room')
+      .single();
+
+    if (error) {
+      console.error('Unable to send shared chat message.', error);
+      sharedChatReady = false;
+      chatStatus.textContent = 'Shared send failed - saved locally';
+    } else {
+      appendChatMessage(data);
+      chatStatus.textContent = 'Connected - Anatomy Study Room';
+      return;
+    }
+  }
+
   const localMessages = readLocalChat();
   localMessages.push(message);
   saveLocalChat(localMessages);
   appendChatMessage(message);
   chatChannel?.postMessage(message);
-  chatInput.value = '';
-
-  if (supabase) {
-    chatStatus.textContent = 'Sending...';
-    const { error } = await supabase
-      .from('chat_messages')
-      .insert({ room: CHAT_ROOM, sender, message: text, student_id: studentId });
-
-    chatStatus.textContent = error
-      ? 'Message saved locally - shared send failed'
-      : 'Connected - Anatomy Study Room';
-  }
 });
 
 function initializeApp() {
