@@ -1,5 +1,6 @@
 import './style.css';
 import * as THREE from 'three';
+import { createClient } from '@supabase/supabase-js';
 import { anatomyData } from './anatomyData.js';
 import {
   scene, camera, controls, loader, renderer,
@@ -188,6 +189,159 @@ function refreshConnectionStatus() {
   }
 }
 
+const chatPanel = document.getElementById('chat-panel');
+const chatToggle = document.getElementById('chat-toggle');
+const chatClose = document.getElementById('chat-close');
+const chatNameInput = document.getElementById('chat-name');
+const chatMessagesEl = document.getElementById('chat-messages');
+const chatForm = document.getElementById('chat-form');
+const chatInput = document.getElementById('chat-input');
+const chatStatus = document.getElementById('chat-status');
+const CHAT_ROOM = 'Anatomy Study Room';
+const CHAT_STORAGE_KEY = 'anatomy-chat-local-v1';
+let studentId = localStorage.getItem('anatomy-chat-student-id');
+if (!studentId) {
+  studentId = window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
+  localStorage.setItem('anatomy-chat-student-id', studentId);
+}
+
+chatNameInput.value = localStorage.getItem('anatomy-chat-name') || '';
+
+function setChatOpen(isOpen) {
+  chatPanel.classList.toggle('hidden', !isOpen);
+  chatToggle.classList.toggle('hidden', isOpen);
+  chatToggle.setAttribute('aria-expanded', String(isOpen));
+  if (isOpen) chatInput.focus();
+}
+
+chatToggle.addEventListener('click', () => setChatOpen(true));
+chatClose.addEventListener('click', () => setChatOpen(false));
+
+chatNameInput.addEventListener('change', () => {
+  const name = chatNameInput.value.trim();
+  localStorage.setItem('anatomy-chat-name', name);
+});
+
+function readLocalChat() {
+  try {
+    return JSON.parse(localStorage.getItem(CHAT_STORAGE_KEY) || '[]');
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalChat(messages) {
+  localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(messages.slice(-100)));
+}
+
+function appendChatMessage(message) {
+  const sender = String(message.sender || 'Student');
+  const text = String(message.message || '');
+  if (!text) return;
+
+  const wrapper = document.createElement('div');
+  wrapper.className = `chat-message${message.student_id === studentId ? ' mine' : ''}`;
+  const senderEl = document.createElement('strong');
+  senderEl.textContent = sender;
+  const textEl = document.createElement('span');
+  textEl.textContent = text;
+  wrapper.append(senderEl, textEl);
+  chatMessagesEl.appendChild(wrapper);
+  chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+}
+
+function renderLocalChat() {
+  chatMessagesEl.innerHTML = '';
+  readLocalChat().forEach(appendChatMessage);
+}
+
+const chatChannel = 'BroadcastChannel' in window
+  ? new BroadcastChannel('anatomy-study-room')
+  : null;
+
+if (chatChannel) {
+  chatChannel.addEventListener('message', (event) => {
+    if (event.data?.room === CHAT_ROOM) appendChatMessage(event.data);
+  });
+}
+
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+let supabase = null;
+
+async function initializeChat() {
+  renderLocalChat();
+
+  if (!supabaseUrl || !supabaseKey) {
+    chatStatus.textContent = 'Local chat - available on this device';
+    return;
+  }
+
+  supabase = createClient(supabaseUrl, supabaseKey);
+  chatStatus.textContent = 'Connecting...';
+
+  const { data, error } = await supabase
+    .from('chat_messages')
+    .select('id,sender,message,student_id,created_at,room')
+    .eq('room', CHAT_ROOM)
+    .order('created_at', { ascending: true })
+    .limit(100);
+
+  if (error) {
+    console.error('Unable to load shared chat.', error);
+    chatStatus.textContent = 'Shared chat unavailable - local mode';
+    return;
+  }
+
+  chatMessagesEl.innerHTML = '';
+  (data || []).forEach(appendChatMessage);
+  chatStatus.textContent = 'Connected - Anatomy Study Room';
+
+  supabase
+    .channel('anatomy-study-room')
+    .on('postgres_changes', {
+      event: 'INSERT',
+      schema: 'public',
+      table: 'chat_messages',
+      filter: `room=eq.${CHAT_ROOM}`
+    }, (payload) => appendChatMessage(payload.new))
+    .subscribe();
+}
+
+chatForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const text = chatInput.value.trim();
+  if (!text) return;
+
+  const sender = chatNameInput.value.trim() || 'Student';
+  localStorage.setItem('anatomy-chat-name', sender);
+  const message = {
+    room: CHAT_ROOM,
+    sender,
+    message: text,
+    student_id: studentId,
+    created_at: new Date().toISOString()
+  };
+
+  const localMessages = readLocalChat();
+  localMessages.push(message);
+  saveLocalChat(localMessages);
+  appendChatMessage(message);
+  chatChannel?.postMessage(message);
+  chatInput.value = '';
+
+  if (supabase) {
+    chatStatus.textContent = 'Sending...';
+    const { error } = await supabase
+      .from('chat_messages')
+      .insert({ room: CHAT_ROOM, sender, message: text, student_id: studentId });
+
+    chatStatus.textContent = error
+      ? 'Message saved locally - shared send failed'
+      : 'Connected - Anatomy Study Room';
+  }
+});
+
 function initializeApp() {
   window.addEventListener('online', refreshConnectionStatus);
   window.addEventListener('offline', refreshConnectionStatus);
@@ -220,6 +374,8 @@ function initializeApp() {
 }
 
 initializeApp();
+initializeChat();
+setChatOpen(!window.matchMedia('(max-width: 760px)').matches);
 
 function buildStructureList(filterText = '') {
   structureListEl.innerHTML = '';
