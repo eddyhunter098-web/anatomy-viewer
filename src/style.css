@@ -1,0 +1,110 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: system-ui, -apple-system, sans-serif; overflow: hidden; background: transparent; color: #f3f4f6; }
+
+#app {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+}
+
+canvas {
+  display: block;
+  width: 100vw !important;
+  height: 100vh !important;
+}
+
+#explorer-panel, #info-panel, #quiz-banner {
+  z-index: 10;
+}
+
+
+/* Left Explorer Panel */
+#explorer-panel {
+  position: absolute; top: 20px; left: 20px; width: 280px; max-height: 90vh;
+  background: rgba(17, 24, 39, 0.92); backdrop-filter: blur(8px);
+  border: 1px solid #374151; border-radius: 12px; padding: 16px;
+  display: flex; flex-direction: column; box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+}
+
+.panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+#explorer-panel h3 { font-size: 0.95rem; color: #93c5fd; margin-bottom: 6px; }
+
+.quiz-btn {
+  flex: none; padding: 6px 12px; background: #7c3aed; color: white;
+  border-radius: 6px; font-size: 0.78rem; font-weight: 600; cursor: pointer;
+}
+.quiz-btn:hover { background: #6d28d9; }
+
+#system-toggles {
+  display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px;
+  padding-bottom: 10px; border-bottom: 1px solid #1f2937;
+}
+#system-toggles label { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; cursor: pointer; }
+#system-toggles input[type="checkbox"] { accent-color: #3b82f6; width: 15px; height: 15px; cursor: pointer; }
+
+.status-text { font-size: 0.78rem; color: #fbbf24; min-height: 16px; margin-bottom: 8px; }
+
+#search-input {
+  width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid #4b5563;
+  background: #1f2937; color: #f3f4f6; font-size: 0.85rem; margin-bottom: 10px;
+}
+#search-input:focus { outline: none; border-color: #60a5fa; }
+#search-input:disabled { opacity: 0.4; cursor: not-allowed; }
+
+#structure-list { list-style: none; overflow-y: auto; flex: 1; }
+#structure-list li {
+  padding: 7px 10px; font-size: 0.82rem; border-radius: 6px; cursor: pointer;
+  border-bottom: 1px solid #1f2937; transition: 0.15s; word-break: break-word;
+}
+#structure-list li:hover { background: #1f2937; color: #60a5fa; }
+#structure-list li.peeled { text-decoration: line-through; color: #6b7280; }
+
+/* Top Center Quiz Banner */
+#quiz-banner {
+  position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
+  width: 360px; background: rgba(17, 24, 39, 0.95); backdrop-filter: blur(8px);
+  border: 2px solid #7c3aed; border-radius: 12px; padding: 14px 18px;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.6); text-align: center; z-index: 10;
+}
+.quiz-top { display: flex; justify-content: space-between; font-size: 0.75rem; margin-bottom: 8px; color: #c4b5fd; font-weight: 700; }
+#quiz-prompt { font-size: 0.95rem; margin-bottom: 6px; }
+#quiz-prompt strong { color: #fde047; display: block; font-size: 1.05rem; margin-top: 2px; }
+.quiz-feedback { font-size: 0.82rem; min-height: 18px; margin-bottom: 8px; font-weight: 600; }
+.quiz-actions { display: flex; gap: 8px; }
+#quiz-skip-btn { background: #374151; color: #f3f4f6; }
+#quiz-exit-btn { background: #dc2626; color: white; }
+
+/* Right Info Panel */
+#info-panel {
+  position: absolute; top: 20px; right: 20px; width: 370px; max-height: 90vh;
+  background: rgba(17, 24, 39, 0.92); backdrop-filter: blur(8px);
+  border: 1px solid #374151; border-radius: 12px; padding: 20px;
+  overflow-y: auto; box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+}
+
+h2 { font-size: 1.15rem; color: #60a5fa; margin-bottom: 6px; }
+.hint { font-size: 0.78rem; color: #9ca3af; margin-bottom: 14px; }
+
+.controls { display: flex; gap: 6px; margin-bottom: 16px; }
+button {
+  flex: 1; padding: 9px 6px; border: none; border-radius: 6px; font-weight: 600;
+  cursor: pointer; transition: 0.2s; font-size: 0.78rem;
+}
+#peel-btn { background: #dc2626; color: white; }
+#peel-btn:disabled, #isolate-btn:disabled { background: #4b5563; cursor: not-allowed; opacity: 0.55; }
+#peel-btn:not(:disabled):hover { background: #b91c1c; }
+
+#isolate-btn { background: #d97706; color: white; }
+#isolate-btn.active { background: #f59e0b; color: #111827; }
+
+#xray-btn { background: #374151; color: #e5e7eb; }
+#xray-btn.active { background: #0d9488; color: white; }
+
+#reset-btn { background: #2563eb; color: white; }
+#reset-btn:hover { background: #1d4ed8; }
+
+.hidden { display: none !important; }
+.field { margin-bottom: 12px; font-size: 0.88rem; line-height: 1.45; border-bottom: 1px solid #1f2937; padding-bottom: 8px; }
+.field strong { color: #93c5fd; display: block; margin-bottom: 2px; }
+.clinical { background: rgba(220, 38, 38, 0.15); padding: 10px; border-radius: 6px; border: 1px solid rgba(220, 38, 38, 0.4); }
+.clinical strong { color: #fca5a5; }
