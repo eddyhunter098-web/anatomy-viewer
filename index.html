@@ -292,6 +292,38 @@
       border-radius: 10px 10px 3px 10px;
     }
     .chat-message strong { display: block; color: #bfdbfe; font-size: 10px; margin-bottom: 3px; }
+    .chat-message-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 6px;
+    }
+    .chat-message-action {
+      flex: 0 0 auto;
+      min-height: 26px;
+      padding: 3px 7px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.45);
+      color: #dbeafe;
+      font-size: 10px;
+      cursor: pointer;
+    }
+    .chat-message-action.danger { color: #fecaca; }
+    .chat-message-action:disabled { opacity: 0.55; cursor: wait; }
+    .chat-message-edit-input {
+      width: 100%;
+      min-height: 56px;
+      margin-top: 5px;
+      padding: 7px;
+      border: 1px solid rgba(96, 165, 250, 0.45);
+      border-radius: 7px;
+      background: rgba(15, 23, 42, 0.75);
+      color: #f8fafc;
+      font: inherit;
+      resize: vertical;
+    }
+    .chat-delete-confirmation { color: #fecaca; font-size: 10px; }
     .chat-reply-quote {
       margin-bottom: 6px;
       padding: 5px 7px;

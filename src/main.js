@@ -250,10 +250,13 @@ const chatReplyPreviewText = document.getElementById('chat-reply-preview-text');
 const chatReplyCancel = document.getElementById('chat-reply-cancel');
 const CHAT_ROOM = 'Anatomy Study Room';
 const CHAT_STORAGE_KEY = 'anatomy-chat-local-v1';
-const CHAT_BASE_MESSAGE_COLUMNS = 'id,sender,message,student_id,created_at,room';
-const CHAT_REPLY_MESSAGE_COLUMNS = `${CHAT_BASE_MESSAGE_COLUMNS},reply_to_id,reply_to_sender,reply_to_message`;
+const CHAT_LEGACY_MESSAGE_COLUMNS = 'id,sender,message,student_id,created_at,room';
+const CHAT_LEGACY_REPLY_MESSAGE_COLUMNS = `${CHAT_LEGACY_MESSAGE_COLUMNS},reply_to_id,reply_to_sender,reply_to_message`;
+const CHAT_BASE_MESSAGE_COLUMNS = `${CHAT_LEGACY_MESSAGE_COLUMNS},owner_id`;
+const CHAT_REPLY_MESSAGE_COLUMNS = `${CHAT_LEGACY_REPLY_MESSAGE_COLUMNS},owner_id`;
 const seenChatMessageIds = new Set();
 let activeReply = null;
+let chatOwnerId = null;
 let studentId = localStorage.getItem('anatomy-chat-student-id');
 if (!studentId) {
   studentId = window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
@@ -573,6 +576,107 @@ function setReplyTarget(message) {
 
 chatReplyCancel.addEventListener('click', () => setReplyTarget(null));
 
+function updateRenderedChatMessage(id, text) {
+  const row = [...chatMessagesEl.children].find(
+    (element) => element.dataset.chatMessageId === String(id)
+  );
+  const textEl = row?.querySelector('.chat-message-text');
+  if (textEl) textEl.textContent = String(text || '');
+}
+
+function removeRenderedChatMessage(id) {
+  const row = [...chatMessagesEl.children].find(
+    (element) => element.dataset.chatMessageId === String(id)
+  );
+  row?.remove();
+}
+
+async function saveChatMessageEdit(message, text) {
+  const newText = text.trim();
+  if (!newText) {
+    chatStatus.textContent = 'A message cannot be empty.';
+    return false;
+  }
+  if (newText.length > 500) {
+    chatStatus.textContent = 'Messages must be 500 characters or fewer.';
+    return false;
+  }
+
+  if (typeof message.id === 'string' && message.id.startsWith('local-')) {
+    const messages = readLocalChat();
+    const storedMessage = messages.find((item) => String(item.id) === message.id);
+    if (!storedMessage) {
+      chatStatus.textContent = 'This local message could not be found.';
+      return false;
+    }
+    storedMessage.message = newText;
+    saveLocalChat(messages);
+    message.message = newText;
+    updateRenderedChatMessage(message.id, newText);
+    chatChannel?.postMessage({ room: CHAT_ROOM, type: 'update', id: message.id, message: newText });
+    chatStatus.textContent = 'Message updated.';
+    return true;
+  }
+
+  if (!supabase || !sharedChatReady || !sharedChatOwnershipReady || !chatOwnerId) {
+    chatStatus.textContent = 'Message editing requires a signed-in chat session.';
+    return false;
+  }
+
+  const { data, error } = await supabase
+    .from('chat_messages')
+    .update({ message: newText })
+    .eq('id', message.id)
+    .eq('owner_id', chatOwnerId)
+    .select(sharedChatRepliesReady ? CHAT_REPLY_MESSAGE_COLUMNS : CHAT_BASE_MESSAGE_COLUMNS)
+    .single();
+
+  if (error) {
+    console.error('Unable to edit chat message.', error);
+    chatStatus.textContent = 'Message could not be edited.';
+    return false;
+  }
+
+  message.message = data.message;
+  updateRenderedChatMessage(data.id, data.message);
+  chatStatus.textContent = 'Message updated.';
+  return true;
+}
+
+async function deleteChatMessage(message) {
+  if (typeof message.id === 'string' && message.id.startsWith('local-')) {
+    const messages = readLocalChat().filter((item) => String(item.id) !== message.id);
+    saveLocalChat(messages);
+    removeRenderedChatMessage(message.id);
+    chatChannel?.postMessage({ room: CHAT_ROOM, type: 'delete', id: message.id });
+    chatStatus.textContent = 'Message deleted.';
+    return true;
+  }
+
+  if (!supabase || !sharedChatReady || !sharedChatOwnershipReady || !chatOwnerId) {
+    chatStatus.textContent = 'Message deletion requires a signed-in chat session.';
+    return false;
+  }
+
+  const { data, error } = await supabase
+    .from('chat_messages')
+    .delete()
+    .eq('id', message.id)
+    .eq('owner_id', chatOwnerId)
+    .select('id')
+    .single();
+
+  if (error) {
+    console.error('Unable to delete chat message.', error);
+    chatStatus.textContent = 'Message could not be deleted.';
+    return false;
+  }
+
+  removeRenderedChatMessage(data.id);
+  chatStatus.textContent = 'Message deleted.';
+  return true;
+}
+
 function appendChatMessage(message) {
   const sender = String(message.sender || 'Student');
   const text = String(message.message || '');
@@ -582,6 +686,7 @@ function appendChatMessage(message) {
 
   const row = document.createElement('div');
   row.className = `chat-message-row${message.student_id === studentId ? ' mine' : ''}`;
+  row.dataset.chatMessageId = String(message.id || '');
 
   const replyAction = document.createElement('span');
   replyAction.className = 'chat-reply-action';
@@ -607,8 +712,87 @@ function appendChatMessage(message) {
   }
 
   const textEl = document.createElement('span');
+  textEl.className = 'chat-message-text';
   textEl.textContent = text;
   wrapper.append(senderEl, textEl);
+
+  const isLocalMessage = typeof message.id === 'string' && message.id.startsWith('local-');
+  const canManageMessage = (Boolean(chatOwnerId) && message.owner_id === chatOwnerId) ||
+    (isLocalMessage && message.student_id === studentId);
+  if (canManageMessage) {
+    const actions = document.createElement('div');
+    actions.className = 'chat-message-actions';
+    const editButton = document.createElement('button');
+    editButton.type = 'button';
+    editButton.className = 'chat-message-action';
+    editButton.textContent = 'Edit';
+    editButton.setAttribute('aria-label', `Edit message from ${sender}`);
+    const deleteButton = document.createElement('button');
+    deleteButton.type = 'button';
+    deleteButton.className = 'chat-message-action danger';
+    deleteButton.textContent = 'Delete';
+    deleteButton.setAttribute('aria-label', `Delete message from ${sender}`);
+
+    editButton.addEventListener('click', () => {
+      const editor = document.createElement('textarea');
+      editor.className = 'chat-message-edit-input';
+      editor.maxLength = 500;
+      editor.value = message.message;
+      editor.setAttribute('aria-label', 'Edit your message');
+      const saveButton = document.createElement('button');
+      saveButton.type = 'button';
+      saveButton.className = 'chat-message-action';
+      saveButton.textContent = 'Save';
+      const cancelButton = document.createElement('button');
+      cancelButton.type = 'button';
+      cancelButton.className = 'chat-message-action';
+      cancelButton.textContent = 'Cancel';
+      const closeEditor = () => {
+        textEl.hidden = false;
+        editor.remove();
+        actions.replaceChildren(editButton, deleteButton);
+      };
+
+      textEl.hidden = true;
+      wrapper.insertBefore(editor, actions);
+      actions.replaceChildren(saveButton, cancelButton);
+      editor.focus();
+      saveButton.addEventListener('click', async () => {
+        saveButton.disabled = true;
+        if (await saveChatMessageEdit(message, editor.value)) {
+          textEl.textContent = message.message;
+          closeEditor();
+        } else {
+          saveButton.disabled = false;
+        }
+      });
+      cancelButton.addEventListener('click', closeEditor);
+    });
+
+    deleteButton.addEventListener('click', () => {
+      const confirmation = document.createElement('span');
+      confirmation.className = 'chat-delete-confirmation';
+      confirmation.textContent = 'Delete?';
+      const confirmButton = document.createElement('button');
+      confirmButton.type = 'button';
+      confirmButton.className = 'chat-message-action danger';
+      confirmButton.textContent = 'Confirm';
+      const cancelButton = document.createElement('button');
+      cancelButton.type = 'button';
+      cancelButton.className = 'chat-message-action';
+      cancelButton.textContent = 'Cancel';
+      actions.replaceChildren(confirmation, confirmButton, cancelButton);
+      confirmButton.addEventListener('click', async () => {
+        confirmButton.disabled = true;
+        if (await deleteChatMessage(message)) removeRenderedChatMessage(message.id);
+        else confirmButton.disabled = false;
+      });
+      cancelButton.addEventListener('click', () => actions.replaceChildren(editButton, deleteButton));
+    });
+
+    actions.append(editButton, deleteButton);
+    wrapper.appendChild(actions);
+  }
   row.append(replyAction, wrapper);
 
   let startX = 0;
@@ -677,7 +861,16 @@ function appendChatMessage(message) {
 
 function renderLocalChat() {
   chatMessagesEl.innerHTML = '';
-  readLocalChat().forEach(appendChatMessage);
+  const messages = readLocalChat();
+  let hasNewIds = false;
+  messages.forEach((message) => {
+    if (!message.id) {
+      message.id = `local-${createQuizRunId()}`;
+      hasNewIds = true;
+    }
+  });
+  if (hasNewIds) saveLocalChat(messages);
+  messages.forEach(appendChatMessage);
 }
 
 const chatChannel = 'BroadcastChannel' in window
@@ -686,7 +879,16 @@ const chatChannel = 'BroadcastChannel' in window
 
 if (chatChannel) {
   chatChannel.addEventListener('message', (event) => {
-    if (event.data?.room === CHAT_ROOM) appendChatMessage(event.data);
+    if (event.data?.room !== CHAT_ROOM) return;
+    if (event.data.type === 'update') {
+      updateRenderedChatMessage(event.data.id, event.data.message);
+      return;
+    }
+    if (event.data.type === 'delete') {
+      removeRenderedChatMessage(event.data.id);
+      return;
+    }
+    appendChatMessage(event.data);
   });
 }
 
@@ -695,6 +897,14 @@ const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 let supabase = null;
 let sharedChatReady = false;
 let sharedChatRepliesReady = false;
+let sharedChatOwnershipReady = false;
+
+function getSharedChatStatus() {
+  if (!sharedChatOwnershipReady) return 'Connected - apply setup.sql to enable message editing';
+  if (!chatOwnerId) return 'Connected - enable anonymous sign-in to edit messages';
+  if (!sharedChatRepliesReady) return 'Connected - apply setup.sql to enable replies';
+  return 'Connected - Anatomy Study Room';
+}
 
 async function initializeChat() {
   renderLocalChat();
@@ -707,6 +917,21 @@ async function initializeChat() {
   supabase = createClient(supabaseUrl, supabaseKey);
   chatStatus.textContent = 'Connecting...';
 
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) {
+    console.error('Unable to restore the student chat session.', sessionError);
+  } else {
+    chatOwnerId = sessionData.session?.user.id || null;
+  }
+  if (!chatOwnerId) {
+    const { data: authData, error: authError } = await supabase.auth.signInAnonymously();
+    if (authError) {
+      console.error('Unable to create an anonymous student chat session.', authError);
+    } else {
+      chatOwnerId = authData.user?.id || null;
+    }
+  }
+
   let { data, error } = await supabase
     .from('chat_messages')
     .select(CHAT_REPLY_MESSAGE_COLUMNS)
@@ -714,16 +939,31 @@ async function initializeChat() {
     .order('created_at', { ascending: true })
     .limit(100);
 
+  if (!error) {
+    sharedChatOwnershipReady = true;
+    sharedChatRepliesReady = true;
+  }
   if (error?.code === '42703') {
-    sharedChatRepliesReady = false;
-    ({ data, error } = await supabase
+    const replyColumnsResult = await supabase
       .from('chat_messages')
-      .select(CHAT_BASE_MESSAGE_COLUMNS)
+      .select(CHAT_LEGACY_REPLY_MESSAGE_COLUMNS)
       .eq('room', CHAT_ROOM)
       .order('created_at', { ascending: true })
-      .limit(100));
-  } else if (!error) {
-    sharedChatRepliesReady = true;
+      .limit(100);
+    data = replyColumnsResult.data;
+    error = replyColumnsResult.error;
+    if (!error) {
+      sharedChatRepliesReady = true;
+    } else if (error.code === '42703') {
+      const legacyResult = await supabase
+        .from('chat_messages')
+        .select(CHAT_LEGACY_MESSAGE_COLUMNS)
+        .eq('room', CHAT_ROOM)
+        .order('created_at', { ascending: true })
+        .limit(100);
+      data = legacyResult.data;
+      error = legacyResult.error;
+    }
   }
 
   if (error) {
@@ -736,9 +976,7 @@ async function initializeChat() {
   seenChatMessageIds.clear();
   (data || []).forEach(appendChatMessage);
   sharedChatReady = true;
-  chatStatus.textContent = sharedChatRepliesReady
-    ? 'Connected - Anatomy Study Room'
-    : 'Connected - apply setup.sql to enable replies';
+  chatStatus.textContent = getSharedChatStatus();
 
   supabase
     .channel('anatomy-study-room')
@@ -748,6 +986,16 @@ async function initializeChat() {
       table: 'chat_messages',
       filter: `room=eq.${CHAT_ROOM}`
     }, (payload) => appendChatMessage(payload.new))
+    .on('postgres_changes', {
+      event: 'UPDATE',
+      schema: 'public',
+      table: 'chat_messages'
+    }, (payload) => updateRenderedChatMessage(payload.new.id, payload.new.message))
+    .on('postgres_changes', {
+      event: 'DELETE',
+      schema: 'public',
+      table: 'chat_messages'
+    }, (payload) => removeRenderedChatMessage(payload.old.id))
     .subscribe();
 }
 
@@ -789,6 +1037,9 @@ chatForm.addEventListener('submit', async (event) => {
       message: text,
       student_id: studentId
     };
+    if (sharedChatOwnershipReady && chatOwnerId) {
+      insertMessage.owner_id = chatOwnerId;
+    }
     if (sharedChatRepliesReady) {
       Object.assign(insertMessage, {
         reply_to_id: message.reply_to_id,
@@ -796,10 +1047,13 @@ chatForm.addEventListener('submit', async (event) => {
         reply_to_message: message.reply_to_message
       });
     }
+    const selectedMessageColumns = sharedChatRepliesReady
+      ? (sharedChatOwnershipReady ? CHAT_REPLY_MESSAGE_COLUMNS : CHAT_LEGACY_REPLY_MESSAGE_COLUMNS)
+      : (sharedChatOwnershipReady ? CHAT_BASE_MESSAGE_COLUMNS : CHAT_LEGACY_MESSAGE_COLUMNS);
     const { data, error } = await supabase
       .from('chat_messages')
       .insert(insertMessage)
-      .select(sharedChatRepliesReady ? CHAT_REPLY_MESSAGE_COLUMNS : CHAT_BASE_MESSAGE_COLUMNS)
+      .select(selectedMessageColumns)
       .single();
 
     if (error) {
@@ -808,13 +1062,12 @@ chatForm.addEventListener('submit', async (event) => {
       chatStatus.textContent = 'Shared send failed - saved locally';
     } else {
       appendChatMessage(data);
-      chatStatus.textContent = sharedChatRepliesReady
-        ? 'Connected - Anatomy Study Room'
-        : 'Connected - apply setup.sql to enable replies';
+      chatStatus.textContent = getSharedChatStatus();
       return;
     }
   }
 
+  message.id = `local-${createQuizRunId()}`;
   const localMessages = readLocalChat();
   localMessages.push(message);
   saveLocalChat(localMessages);

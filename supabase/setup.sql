@@ -4,6 +4,7 @@ create table if not exists public.chat_messages (
   sender text not null check (char_length(sender) between 1 and 40),
   message text not null check (char_length(message) between 1 and 500),
   student_id text not null check (char_length(student_id) between 1 and 100),
+  owner_id uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
   reply_to_id bigint,
   reply_to_sender text,
@@ -13,7 +14,8 @@ create table if not exists public.chat_messages (
 alter table public.chat_messages
   add column if not exists reply_to_id bigint,
   add column if not exists reply_to_sender text,
-  add column if not exists reply_to_message text;
+  add column if not exists reply_to_message text,
+  add column if not exists owner_id uuid references auth.users(id) on delete set null;
 
 alter table public.chat_messages enable row level security;
 
@@ -29,15 +31,40 @@ drop policy if exists "Anyone can send chat messages"
 ;
 create policy "Anyone can send chat messages"
   on public.chat_messages for insert
+  to anon, authenticated
   with check (
     room = 'Anatomy Study Room'
     and char_length(sender) between 1 and 40
     and char_length(message) between 1 and 500
     and char_length(student_id) between 1 and 100
+    and (
+      (auth.uid() is null and owner_id is null)
+      or (auth.uid() is not null and owner_id = auth.uid())
+    )
   );
 
 grant select, insert on public.chat_messages to anon, authenticated;
 grant usage, select on sequence public.chat_messages_id_seq to anon, authenticated;
+
+drop policy if exists "Students can edit their own messages"
+  on public.chat_messages
+;
+create policy "Students can edit their own messages"
+  on public.chat_messages for update
+  to authenticated
+  using (owner_id = auth.uid())
+  with check (owner_id = auth.uid());
+
+drop policy if exists "Students can delete their own messages"
+  on public.chat_messages
+;
+create policy "Students can delete their own messages"
+  on public.chat_messages for delete
+  to authenticated
+  using (owner_id = auth.uid());
+
+revoke update, delete on public.chat_messages from anon, authenticated;
+grant update (message), delete on public.chat_messages to authenticated;
 
 do $$
 begin
