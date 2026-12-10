@@ -980,12 +980,24 @@ let supabase = null;
 let sharedChatReady = false;
 let sharedChatRepliesReady = false;
 let sharedChatOwnershipReady = false;
+let sharedChatConnecting = false;
+let sharedChatRetryTimer = null;
+let sharedChatRetryDelay = 5000;
 
 function getSharedChatStatus() {
   if (!sharedChatOwnershipReady) return 'Connected - apply setup.sql to enable message editing';
   if (!chatOwnerId) return 'Connected - enable anonymous sign-in to edit messages';
   if (!sharedChatRepliesReady) return 'Connected - apply setup.sql to enable replies';
   return 'Connected - Anatomy Study Room';
+}
+
+function scheduleSharedChatRetry() {
+  if (!supabase || sharedChatRetryTimer !== null || !navigator.onLine) return;
+  sharedChatRetryTimer = window.setTimeout(() => {
+    sharedChatRetryTimer = null;
+    initializeChat();
+  }, sharedChatRetryDelay);
+  sharedChatRetryDelay = Math.min(sharedChatRetryDelay * 2, 60000);
 }
 
 async function initializeChat() {
@@ -995,91 +1007,121 @@ async function initializeChat() {
     chatStatus.textContent = 'Local chat - available on this device';
     return;
   }
+  if (sharedChatReady || sharedChatConnecting) return;
 
-  supabase = createClient(supabaseUrl, supabaseKey);
+  sharedChatConnecting = true;
   chatStatus.textContent = 'Connecting...';
 
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError) {
-    console.error('Unable to restore the student chat session.', sessionError);
-  } else {
-    chatOwnerId = sessionData.session?.user.id || null;
-  }
-  if (!chatOwnerId) {
-    const { data: authData, error: authError } = await supabase.auth.signInAnonymously();
-    if (authError) {
-      console.error('Unable to create an anonymous student chat session.', authError);
+  try {
+    supabase = supabase || createClient(supabaseUrl, supabaseKey);
+
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) {
+      console.error('Unable to restore the student chat session.', sessionError);
     } else {
-      chatOwnerId = authData.user?.id || null;
+      chatOwnerId = sessionData.session?.user.id || null;
     }
-  }
+    if (!chatOwnerId) {
+      const { data: authData, error: authError } = await supabase.auth.signInAnonymously();
+      if (authError) {
+        console.error('Unable to create an anonymous student chat session.', authError);
+      } else {
+        chatOwnerId = authData.user?.id || null;
+      }
+    }
 
-  let { data, error } = await supabase
-    .from('chat_messages')
-    .select(CHAT_REPLY_MESSAGE_COLUMNS)
-    .eq('room', CHAT_ROOM)
-    .order('created_at', { ascending: true })
-    .limit(100);
-
-  if (!error) {
-    sharedChatOwnershipReady = true;
-    sharedChatRepliesReady = true;
-  }
-  if (error?.code === '42703') {
-    const replyColumnsResult = await supabase
+    let { data, error } = await supabase
       .from('chat_messages')
-      .select(CHAT_LEGACY_REPLY_MESSAGE_COLUMNS)
+      .select(CHAT_REPLY_MESSAGE_COLUMNS)
       .eq('room', CHAT_ROOM)
       .order('created_at', { ascending: true })
       .limit(100);
-    data = replyColumnsResult.data;
-    error = replyColumnsResult.error;
+
     if (!error) {
+      sharedChatOwnershipReady = true;
       sharedChatRepliesReady = true;
-    } else if (error.code === '42703') {
-      const legacyResult = await supabase
+    }
+    if (error?.code === '42703') {
+      const replyColumnsResult = await supabase
         .from('chat_messages')
-        .select(CHAT_LEGACY_MESSAGE_COLUMNS)
+        .select(CHAT_LEGACY_REPLY_MESSAGE_COLUMNS)
         .eq('room', CHAT_ROOM)
         .order('created_at', { ascending: true })
         .limit(100);
-      data = legacyResult.data;
-      error = legacyResult.error;
+      data = replyColumnsResult.data;
+      error = replyColumnsResult.error;
+      if (!error) {
+        sharedChatRepliesReady = true;
+      } else if (error.code === '42703') {
+        const legacyResult = await supabase
+          .from('chat_messages')
+          .select(CHAT_LEGACY_MESSAGE_COLUMNS)
+          .eq('room', CHAT_ROOM)
+          .order('created_at', { ascending: true })
+          .limit(100);
+        data = legacyResult.data;
+        error = legacyResult.error;
+      }
     }
+
+    if (error) {
+      console.error('Unable to load shared chat.', error);
+      chatStatus.textContent = 'Shared chat unavailable - retrying connection';
+      scheduleSharedChatRetry();
+      return;
+    }
+
+    chatMessagesEl.innerHTML = '';
+    seenChatMessageIds.clear();
+    (data || []).forEach(appendChatMessage);
+    sharedChatReady = true;
+    sharedChatRetryDelay = 5000;
+    if (sharedChatRetryTimer !== null) {
+      window.clearTimeout(sharedChatRetryTimer);
+      sharedChatRetryTimer = null;
+    }
+    chatStatus.textContent = getSharedChatStatus();
+
+    supabase
+      .channel('anatomy-study-room')
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'chat_messages',
+        filter: `room=eq.${CHAT_ROOM}`
+      }, (payload) => appendChatMessage(payload.new))
+      .on('postgres_changes', {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'chat_messages'
+      }, (payload) => updateRenderedChatMessage(payload.new.id, payload.new.message))
+      .on('postgres_changes', {
+        event: 'DELETE',
+        schema: 'public',
+        table: 'chat_messages'
+      }, (payload) => removeRenderedChatMessage(payload.old.id))
+      .subscribe();
+  } catch (error) {
+    console.error('Unable to initialize shared chat.', error);
+    chatStatus.textContent = 'Shared chat unavailable - retrying connection';
+    scheduleSharedChatRetry();
+  } finally {
+    sharedChatConnecting = false;
   }
-
-  if (error) {
-    console.error('Unable to load shared chat.', error);
-    chatStatus.textContent = 'Shared chat unavailable - local mode';
-    return;
-  }
-
-  chatMessagesEl.innerHTML = '';
-  seenChatMessageIds.clear();
-  (data || []).forEach(appendChatMessage);
-  sharedChatReady = true;
-  chatStatus.textContent = getSharedChatStatus();
-
-  supabase
-    .channel('anatomy-study-room')
-    .on('postgres_changes', {
-      event: 'INSERT',
-      schema: 'public',
-      table: 'chat_messages',
-      filter: `room=eq.${CHAT_ROOM}`
-    }, (payload) => appendChatMessage(payload.new))
-    .on('postgres_changes', {
-      event: 'UPDATE',
-      schema: 'public',
-      table: 'chat_messages'
-    }, (payload) => updateRenderedChatMessage(payload.new.id, payload.new.message))
-    .on('postgres_changes', {
-      event: 'DELETE',
-      schema: 'public',
-      table: 'chat_messages'
-    }, (payload) => removeRenderedChatMessage(payload.old.id))
-    .subscribe();
 }
+
+window.addEventListener('online', () => {
+  if (sharedChatRetryTimer !== null) {
+    window.clearTimeout(sharedChatRetryTimer);
+    sharedChatRetryTimer = null;
+  }
+  sharedChatRetryDelay = 5000;
+  initializeChat();
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && !sharedChatReady) initializeChat();
+});
 
 chatForm.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -1168,10 +1210,8 @@ function initializeApp() {
   }
 
   connectionStatusEl.textContent = 'Preparing offline support...';
-  const hadServiceWorkerController = Boolean(navigator.serviceWorker.controller);
   let reloadingForUpdate = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadServiceWorkerController) return;
     if (reloadingForUpdate) return;
     reloadingForUpdate = true;
     window.location.reload();
@@ -1182,6 +1222,8 @@ function initializeApp() {
     { updateViaCache: 'none' }
   )
     .then((registration) => {
+      registration.active?.postMessage({ type: 'CACHE_MODELS' });
+
       const checkForUpdates = () => {
         if (navigator.onLine) {
           registration.update().catch((error) => {

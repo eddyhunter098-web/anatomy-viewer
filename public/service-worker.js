@@ -1,5 +1,5 @@
-const SHELL_CACHE = 'anatomy-viewer-shell-v4';
-const RUNTIME_CACHE = 'anatomy-viewer-runtime-v4';
+const SHELL_CACHE = 'anatomy-viewer-shell-v5';
+const RUNTIME_CACHE = 'anatomy-viewer-runtime-v5';
 const SHELL_FILES = [
   './',
   './index.html',
@@ -20,7 +20,6 @@ const MODEL_FILES = [
   './models/regions.glb',
   './models/references points and movements.glb'
 ];
-
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(SHELL_CACHE);
@@ -51,13 +50,19 @@ self.addEventListener('install', (event) => {
       console.error('Unable to cache the application shell.', error);
     }
 
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data?.type !== 'CACHE_MODELS') return;
+  event.waitUntil((async () => {
     const modelCache = await caches.open(RUNTIME_CACHE);
     await Promise.allSettled(
       MODEL_FILES.map((path) =>
         modelCache.add(new URL(path, self.registration.scope).href)
       )
     );
-    await self.skipWaiting();
   })());
 });
 
