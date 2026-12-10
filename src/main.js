@@ -24,6 +24,7 @@ const rightPanelEl = document.getElementById('right-panel');
 const explorerToggleBtn = document.getElementById('explorer-toggle');
 const detailsToggleBtn = document.getElementById('details-toggle');
 const appTabButtons = document.querySelectorAll('#app-tabs [data-view]');
+const mobileControlsToggle = document.getElementById('mobile-controls-toggle');
 const studyPage = document.getElementById('study-page');
 const leaderboardPage = document.getElementById('leaderboard-page');
 const flashcardNameInput = document.getElementById('flashcard-name');
@@ -249,6 +250,63 @@ const chatReplyPreviewSender = document.getElementById('chat-reply-preview-sende
 const chatReplyPreviewText = document.getElementById('chat-reply-preview-text');
 const chatReplyCancel = document.getElementById('chat-reply-cancel');
 const CHAT_ROOM = 'Anatomy Study Room';
+const MOBILE_UI_IDLE_DELAY = 5000;
+let mobileUiHideTimeout = null;
+
+function isMobileExplorer() {
+  return window.matchMedia('(max-width: 760px)').matches && document.body.dataset.view === 'explorer';
+}
+
+function clearMobileUiHideTimeout() {
+  if (mobileUiHideTimeout !== null) {
+    window.clearTimeout(mobileUiHideTimeout);
+    mobileUiHideTimeout = null;
+  }
+}
+
+function scheduleMobileUiAutoHide() {
+  clearMobileUiHideTimeout();
+  if (!isMobileExplorer()) {
+    document.body.classList.remove('mobile-ui-hidden');
+    return;
+  }
+
+  document.body.classList.remove('mobile-ui-hidden');
+  if (!chatPanel.classList.contains('hidden')) return;
+
+  mobileUiHideTimeout = window.setTimeout(() => {
+    mobileUiHideTimeout = null;
+    const activeElement = document.activeElement;
+    const isEditingText = activeElement?.matches('input, textarea, select, [contenteditable="true"]') &&
+      !chatPanel.contains(activeElement) &&
+      activeElement.getClientRects().length > 0;
+    if (!isMobileExplorer() || !chatPanel.classList.contains('hidden') || isEditingText) return;
+    document.body.classList.add('mobile-ui-hidden');
+  }, MOBILE_UI_IDLE_DELAY);
+}
+
+document.addEventListener('pointerdown', (event) => {
+  if (!isMobileExplorer() || mobileControlsToggle.contains(event.target)) return;
+  if (document.body.classList.contains('mobile-ui-hidden') && !renderer.domElement.contains(event.target)) return;
+  scheduleMobileUiAutoHide();
+}, true);
+
+renderer.domElement.addEventListener('pointermove', (event) => {
+  if (event.buttons !== 0) scheduleMobileUiAutoHide();
+});
+
+mobileControlsToggle.addEventListener('click', scheduleMobileUiAutoHide);
+
+document.addEventListener('focusout', () => {
+  if (isMobileExplorer() &&
+      chatPanel.classList.contains('hidden') &&
+      !document.body.classList.contains('mobile-ui-hidden')) {
+    scheduleMobileUiAutoHide();
+  }
+});
+
+window.addEventListener('resize', scheduleMobileUiAutoHide);
+
 const CHAT_STORAGE_KEY = 'anatomy-chat-local-v1';
 const CHAT_LEGACY_MESSAGE_COLUMNS = 'id,sender,message,student_id,created_at,room';
 const CHAT_LEGACY_REPLY_MESSAGE_COLUMNS = `${CHAT_LEGACY_MESSAGE_COLUMNS},reply_to_id,reply_to_sender,reply_to_message`;
@@ -331,6 +389,7 @@ function setAppView(view) {
   studyPage.classList.toggle('hidden', view !== 'flashcards');
   leaderboardPage.classList.toggle('hidden', view !== 'leaderboard');
   if (view === 'leaderboard') loadLeaderboard();
+  scheduleMobileUiAutoHide();
 }
 
 appTabButtons.forEach((button) => {
@@ -528,7 +587,13 @@ function setChatOpen(isOpen) {
   chatPanel.classList.toggle('hidden', !isOpen);
   chatToggle.classList.toggle('hidden', isOpen);
   chatToggle.setAttribute('aria-expanded', String(isOpen));
-  if (isOpen) chatInput.focus();
+  if (isOpen) {
+    clearMobileUiHideTimeout();
+    document.body.classList.remove('mobile-ui-hidden');
+    chatInput.focus();
+  } else {
+    scheduleMobileUiAutoHide();
+  }
 }
 
 chatToggle.addEventListener('click', () => setChatOpen(true));

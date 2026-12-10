@@ -422,6 +422,7 @@
       cursor: pointer;
     }
     #app-tabs button[aria-pressed="true"] { background: #2563eb; color: #fff; }
+    #mobile-controls-toggle { display: none; }
     #study-page, #leaderboard-page {
       position: fixed;
       inset: 74px 20px 20px;
@@ -520,6 +521,30 @@
       #canvas-container canvas { touch-action: none; }
       #app-tabs { top: calc(env(safe-area-inset-top, 0px) + 8px); width: max-content; max-width: calc(100vw - 16px); }
       #app-tabs button { padding: 9px 11px; font-size: 12px; }
+      #mobile-controls-toggle {
+        position: fixed;
+        z-index: 45;
+        right: calc(env(safe-area-inset-right, 0px) + 12px);
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+        min-height: 42px;
+        padding: 0 14px;
+        border: 1px solid rgba(148, 163, 184, 0.3);
+        border-radius: 999px;
+        background: rgba(30, 41, 59, 0.95);
+        color: #f8fafc;
+        font-size: 13px;
+        font-weight: 700;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      }
+      body.mobile-ui-hidden[data-view="explorer"] #app-tabs,
+      body.mobile-ui-hidden[data-view="explorer"] #left-panel,
+      body.mobile-ui-hidden[data-view="explorer"] #right-panel,
+      body.mobile-ui-hidden[data-view="explorer"] #chat-toggle { display: none !important; }
+      body.mobile-ui-hidden[data-view="explorer"] #mobile-controls-toggle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
       #study-page, #leaderboard-page {
         inset: calc(env(safe-area-inset-top, 0px) + 62px) 8px calc(env(safe-area-inset-bottom, 0px) + 8px);
         padding: 16px;
@@ -621,13 +646,14 @@
     }
   </style>
 </head>
-<body>
+<body data-view="explorer">
   <div id="canvas-container"></div>
   <nav id="app-tabs" aria-label="Main navigation">
     <button type="button" data-view="explorer" aria-pressed="true">3D Explorer</button>
     <button type="button" data-view="flashcards" aria-pressed="false">Flashcards</button>
     <button type="button" data-view="leaderboard" aria-pressed="false">Leaderboard</button>
   </nav>
+  <button id="mobile-controls-toggle" type="button" aria-label="Show controls">Controls</button>
 
   <main id="study-page" class="hidden">
     <div class="study-content">
