@@ -23,6 +23,23 @@ const leftPanelEl = document.getElementById('left-panel');
 const rightPanelEl = document.getElementById('right-panel');
 const explorerToggleBtn = document.getElementById('explorer-toggle');
 const detailsToggleBtn = document.getElementById('details-toggle');
+const appTabButtons = document.querySelectorAll('#app-tabs [data-view]');
+const studyPage = document.getElementById('study-page');
+const leaderboardPage = document.getElementById('leaderboard-page');
+const flashcardNameInput = document.getElementById('flashcard-name');
+const flashcardStartRow = document.getElementById('flashcard-start-row');
+const flashcardStartBtn = document.getElementById('flashcard-start');
+const flashcardEl = document.getElementById('flashcard');
+const flashcardProgressEl = document.getElementById('flashcard-progress');
+const flashcardPromptEl = document.getElementById('flashcard-prompt');
+const flashcardFactEl = document.getElementById('flashcard-fact');
+const flashcardChoicesEl = document.getElementById('flashcard-choices');
+const flashcardFeedbackEl = document.getElementById('flashcard-feedback');
+const flashcardNextBtn = document.getElementById('flashcard-next');
+const flashcardStatusEl = document.getElementById('flashcard-status');
+const leaderboardStatusEl = document.getElementById('leaderboard-status');
+const leaderboardBodyEl = document.getElementById('leaderboard-body');
+const leaderboardRefreshBtn = document.getElementById('leaderboard-refresh');
 
 const quizToggleBtn = document.getElementById('quiz-toggle-btn');
 const quizBanner = document.getElementById('quiz-banner');
@@ -40,6 +57,13 @@ let quizTargetMesh = null;
 let quizCorrect = 0;
 let quizTotal = 0;
 let quizAnswerLocked = false;
+let flashcardQuestions = [];
+let flashcardIndex = 0;
+let flashcardCorrect = 0;
+let flashcardAnswered = false;
+let flashcardAdvancing = false;
+let flashcardRunId = '';
+let flashcardResultSaved = false;
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 let pointerStart = null;
@@ -70,6 +94,26 @@ const anatomyDataByName = new Map(
   Object.entries(anatomyData).map(([key, info]) => [normalizeAnatomyKey(key), info])
 );
 
+function createFallbackAnatomyInfo(name) {
+  const displayName = name
+    .replace(/\.[lr]$/i, '')
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+
+  return {
+    name: displayName,
+    location: 'Modeled anatomical structure.',
+    function: 'Available for identification and inspection in the 3D viewer.',
+    clinicalRelevance: 'Specific clinical information has not been added for this structure yet.'
+  };
+}
+
+function registerAnatomyNode(name) {
+  const key = normalizeAnatomyKey(name);
+  if (!key || anatomyDataByName.has(key) || anatomyDataByName.has(`${key}_muscle`)) return;
+  anatomyDataByName.set(key, createFallbackAnatomyInfo(name));
+}
+
 function getAnatomyInfo(name) {
   const key = normalizeAnatomyKey(name);
   const directMatch = anatomyDataByName.get(key) || anatomyDataByName.get(`${key}_muscle`);
@@ -82,7 +126,9 @@ function getAnatomyInfo(name) {
   if (musclePart === key) return undefined;
 
   const parentMatch = anatomyDataByName.get(musclePart) || anatomyDataByName.get(`${musclePart}_muscle`);
-  return parentMatch ? { ...parentMatch, name: undefined } : undefined;
+  if (parentMatch) return { ...parentMatch, name: undefined };
+
+  return createFallbackAnatomyInfo(name);
 }
 
 function getAnatomicalColor(meshName, systemName) {
@@ -90,7 +136,7 @@ function getAnatomicalColor(meshName, systemName) {
   if (lower.includes('vein') || lower.includes('vena') || lower.includes('venous') || lower.includes('sinus')) return 0x2563eb;
   if (lower.includes('artery') || lower.includes('arterial') || lower.includes('aorta') || lower.includes('trunk') || systemName === 'cardiovascular') return 0xdc2626;
   if (lower.includes('nerve') || lower.includes('plexus') || lower.includes('ganglion') || lower.includes('cord') || systemName === 'nervous') return 0xfacc15;
-  if (lower.includes('muscle') || systemName === 'muscular') return 0xb91c1c;
+  if (lower.includes('muscle') || systemName === 'muscular') return 0x9a6548;
   if (systemName === 'skeletal') return 0xf8fafc;
 
   const fallback = {
@@ -150,6 +196,7 @@ function toggleSystem(systemName, isVisible) {
           child.userData.originalColor = colorHex;
           child.userData.system = systemName;
           child.userData.peeled = false;
+          registerAnatomyNode(child.name);
           interactableMeshes.push(child);
         }
       });
@@ -197,9 +244,14 @@ const chatMessagesEl = document.getElementById('chat-messages');
 const chatForm = document.getElementById('chat-form');
 const chatInput = document.getElementById('chat-input');
 const chatStatus = document.getElementById('chat-status');
+const chatReplyPreview = document.getElementById('chat-reply-preview');
+const chatReplyPreviewSender = document.getElementById('chat-reply-preview-sender');
+const chatReplyPreviewText = document.getElementById('chat-reply-preview-text');
+const chatReplyCancel = document.getElementById('chat-reply-cancel');
 const CHAT_ROOM = 'Anatomy Study Room';
 const CHAT_STORAGE_KEY = 'anatomy-chat-local-v1';
 const seenChatMessageIds = new Set();
+let activeReply = null;
 let studentId = localStorage.getItem('anatomy-chat-student-id');
 if (!studentId) {
   studentId = window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
@@ -207,6 +259,265 @@ if (!studentId) {
 }
 
 chatNameInput.value = localStorage.getItem('anatomy-chat-name') || '';
+flashcardNameInput.value = chatNameInput.value;
+
+const FLASHCARD_ROUND_SIZE = 10;
+
+function createFlashcardQuestionPool() {
+  const entriesByName = new Map();
+  Object.entries(anatomyData).forEach(([key, info]) => {
+    const name = info.name || key.replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+    const normalizedName = normalizeAnatomyKey(name);
+    if (normalizedName && !entriesByName.has(normalizedName)) entriesByName.set(normalizedName, { name, info });
+  });
+  const entries = [...entriesByName.values()];
+  const fields = [
+    ['origin', 'origin'],
+    ['insertion', 'insertion'],
+    ['location', 'location'],
+    ['action', 'function'],
+    ['function', 'function'],
+    ['bloodSupply', 'blood supply'],
+    ['innervation', 'innervation'],
+    ['clinicalRelevance', 'clinical relevance']
+  ];
+  const questions = [];
+
+  entries.forEach((entry) => {
+    fields.forEach(([field, label]) => {
+      const fact = entry.info[field]?.trim();
+      if (!fact || fact.length > 240) return;
+      questions.push({
+        name: entry.name,
+        label,
+        fact,
+        choices: shuffleArray([
+          entry.name,
+          ...shuffleArray(entries.filter((candidate) => candidate.name !== entry.name).map((candidate) => candidate.name)).slice(0, 3)
+        ])
+      });
+    });
+  });
+  return questions;
+}
+
+function shuffleArray(items) {
+  const shuffled = [...items];
+  for (let index = shuffled.length - 1; index > 0; index--) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
+  }
+  return shuffled;
+}
+
+function createQuizRunId() {
+  if (window.crypto?.randomUUID) return window.crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {
+    const random = Math.floor(Math.random() * 16);
+    return (character === 'x' ? random : (random & 0x3) | 0x8).toString(16);
+  });
+}
+
+function setAppView(view) {
+  document.body.dataset.view = view;
+  appTabButtons.forEach((button) => {
+    button.setAttribute('aria-pressed', String(button.dataset.view === view));
+  });
+  studyPage.classList.toggle('hidden', view !== 'flashcards');
+  leaderboardPage.classList.toggle('hidden', view !== 'leaderboard');
+  if (view === 'leaderboard') loadLeaderboard();
+}
+
+appTabButtons.forEach((button) => {
+  button.addEventListener('click', () => setAppView(button.dataset.view));
+});
+
+function renderFlashcard() {
+  const question = flashcardQuestions[flashcardIndex];
+  flashcardEl.classList.remove('swiping-up');
+  flashcardProgressEl.textContent = `Question ${flashcardIndex + 1} of ${flashcardQuestions.length} · Score ${flashcardCorrect}`;
+  flashcardPromptEl.textContent = `Which structure matches this ${question.label}?`;
+  flashcardFactEl.textContent = question.fact;
+  flashcardFeedbackEl.textContent = '';
+  flashcardFeedbackEl.className = '';
+  flashcardChoicesEl.replaceChildren();
+  question.choices.forEach((choice) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'flashcard-choice';
+    button.textContent = choice;
+    button.addEventListener('click', () => answerFlashcard(choice, question));
+    flashcardChoicesEl.appendChild(button);
+  });
+  flashcardNextBtn.classList.add('hidden');
+}
+
+function answerFlashcard(choice, question) {
+  if (flashcardAnswered) return;
+  flashcardAnswered = true;
+  const isCorrect = choice === question.name;
+  if (isCorrect) flashcardCorrect++;
+
+  flashcardChoicesEl.querySelectorAll('.flashcard-choice').forEach((button) => {
+    button.disabled = true;
+    if (button.textContent === question.name) button.classList.add('correct');
+    else if (button.textContent === choice) button.classList.add('incorrect');
+  });
+  flashcardFeedbackEl.className = isCorrect ? 'correct' : 'incorrect';
+  flashcardFeedbackEl.textContent = isCorrect
+    ? `Correct! The answer is ${question.name}.`
+    : `Not quite. The correct answer is ${question.name}.`;
+  flashcardFeedbackEl.textContent += ' Swipe up or tap Next question to continue.';
+  flashcardNextBtn.textContent = flashcardIndex + 1 === flashcardQuestions.length ? 'Finish round' : 'Next question';
+  flashcardNextBtn.classList.remove('hidden');
+}
+
+async function advanceFlashcard() {
+  if (!flashcardAnswered || flashcardAdvancing) return;
+  flashcardAdvancing = true;
+  flashcardEl.classList.add('swiping-up');
+  await new Promise((resolve) => window.setTimeout(resolve, 180));
+
+  if (flashcardIndex + 1 < flashcardQuestions.length) {
+    flashcardIndex++;
+    flashcardAnswered = false;
+    renderFlashcard();
+  } else {
+    flashcardEl.classList.add('hidden');
+    flashcardStartRow.classList.remove('hidden');
+    await saveFlashcardResult();
+  }
+  flashcardAdvancing = false;
+}
+
+let flashcardTouchStart = null;
+flashcardEl.addEventListener('touchstart', (event) => {
+  if (!flashcardAnswered || event.touches.length !== 1) return;
+  flashcardTouchStart = {
+    x: event.touches[0].clientX,
+    y: event.touches[0].clientY
+  };
+}, { passive: true });
+
+flashcardEl.addEventListener('touchend', (event) => {
+  if (!flashcardTouchStart || !event.changedTouches.length) return;
+  const deltaX = event.changedTouches[0].clientX - flashcardTouchStart.x;
+  const deltaY = event.changedTouches[0].clientY - flashcardTouchStart.y;
+  flashcardTouchStart = null;
+  if (deltaY < -60 && Math.abs(deltaY) > Math.abs(deltaX)) advanceFlashcard();
+}, { passive: true });
+
+flashcardEl.addEventListener('touchcancel', () => {
+  flashcardTouchStart = null;
+}, { passive: true });
+
+flashcardStartBtn.addEventListener('click', () => {
+  const name = flashcardNameInput.value.trim();
+  if (!name) {
+    flashcardStatusEl.textContent = 'Enter your name to appear on the leaderboard.';
+    flashcardNameInput.focus();
+    return;
+  }
+
+  const pool = shuffleArray(createFlashcardQuestionPool());
+  const usedNames = new Set();
+  flashcardQuestions = [];
+  for (const question of pool) {
+    const key = normalizeAnatomyKey(question.name);
+    if (usedNames.has(key)) continue;
+    usedNames.add(key);
+    flashcardQuestions.push(question);
+    if (flashcardQuestions.length === FLASHCARD_ROUND_SIZE) break;
+  }
+  if (!flashcardQuestions.length) {
+    flashcardStatusEl.textContent = 'No flashcard questions are available right now.';
+    return;
+  }
+
+  localStorage.setItem('anatomy-chat-name', name);
+  chatNameInput.value = name;
+  flashcardRunId = createQuizRunId();
+  flashcardIndex = 0;
+  flashcardCorrect = 0;
+  flashcardAnswered = false;
+  flashcardAdvancing = false;
+  flashcardResultSaved = false;
+  flashcardStatusEl.textContent = '';
+  flashcardStartBtn.textContent = 'Start another round';
+  flashcardStartRow.classList.add('hidden');
+  flashcardEl.classList.remove('hidden');
+  renderFlashcard();
+});
+
+async function saveFlashcardResult() {
+  if (flashcardResultSaved) return;
+  flashcardResultSaved = true;
+  const name = flashcardNameInput.value.trim();
+  if (!navigator.onLine) {
+    flashcardStatusEl.textContent = `Round complete: ${flashcardCorrect} / ${flashcardQuestions.length}. Connect to the internet to save your score to the shared leaderboard.`;
+    return;
+  }
+  if (!supabase) {
+    flashcardStatusEl.textContent = `Round complete: ${flashcardCorrect} / ${flashcardQuestions.length}. Shared scores are unavailable because Supabase is not configured.`;
+    return;
+  }
+
+  const { error } = await supabase.from('quiz_score_sessions').insert({
+    session_id: flashcardRunId,
+    student_id: studentId,
+    student_name: name,
+    correct_answers: flashcardCorrect,
+    total_questions: flashcardQuestions.length
+  });
+  if (error) {
+    console.error('Unable to save flashcard score.', error);
+    flashcardStatusEl.textContent = `Round complete: ${flashcardCorrect} / ${flashcardQuestions.length}. The score could not be saved; ask the site administrator to check the leaderboard database setup.`;
+    return;
+  }
+  flashcardStatusEl.textContent = `Round complete: ${flashcardCorrect} / ${flashcardQuestions.length}. Your score has been added to the shared leaderboard.`;
+}
+
+flashcardNextBtn.addEventListener('click', async () => {
+  await advanceFlashcard();
+});
+
+async function loadLeaderboard() {
+  if (!supabase) {
+    leaderboardStatusEl.textContent = 'Shared leaderboard is unavailable because Supabase is not configured.';
+    return;
+  }
+
+  leaderboardRefreshBtn.disabled = true;
+  leaderboardStatusEl.textContent = 'Loading leaderboard...';
+  const { data, error } = await supabase
+    .from('quiz_leaderboard')
+    .select('student_id,student_name,correct_answers,total_questions,rounds_played')
+    .order('correct_answers', { ascending: false })
+    .order('total_questions', { ascending: false })
+    .limit(100);
+  leaderboardRefreshBtn.disabled = false;
+
+  if (error) {
+    console.error('Unable to load quiz leaderboard.', error);
+    leaderboardStatusEl.textContent = 'Leaderboard could not load. The site administrator may need to apply supabase/setup.sql.';
+    return;
+  }
+
+  leaderboardBodyEl.replaceChildren();
+  (data || []).forEach((student, index) => {
+    const row = document.createElement('tr');
+    [String(index + 1), student.student_name, String(student.correct_answers), String(student.total_questions), String(student.rounds_played)]
+      .forEach((value) => {
+        const cell = document.createElement('td');
+        cell.textContent = value;
+        row.appendChild(cell);
+      });
+    leaderboardBodyEl.appendChild(row);
+  });
+  leaderboardStatusEl.textContent = data?.length ? 'Ranked by total correct answers, with total questions as the tiebreaker.' : 'No scores yet. Complete a flashcard round to claim the first spot!';
+}
+
+leaderboardRefreshBtn.addEventListener('click', loadLeaderboard);
 
 function setChatOpen(isOpen) {
   chatPanel.classList.toggle('hidden', !isOpen);
@@ -235,6 +546,28 @@ function saveLocalChat(messages) {
   localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(messages.slice(-100)));
 }
 
+function setReplyTarget(message) {
+  if (!message) {
+    activeReply = null;
+    chatReplyPreview.classList.remove('visible');
+    chatInput.placeholder = 'Ask a study question...';
+    return;
+  }
+
+  activeReply = {
+    id: message.id || null,
+    sender: String(message.sender || 'Student'),
+    message: String(message.message || '')
+  };
+  chatReplyPreviewSender.textContent = `Replying to ${activeReply.sender}`;
+  chatReplyPreviewText.textContent = activeReply.message;
+  chatReplyPreview.classList.add('visible');
+  chatInput.placeholder = `Reply to ${activeReply.sender}...`;
+  chatInput.focus();
+}
+
+chatReplyCancel.addEventListener('click', () => setReplyTarget(null));
+
 function appendChatMessage(message) {
   const sender = String(message.sender || 'Student');
   const text = String(message.message || '');
@@ -242,14 +575,98 @@ function appendChatMessage(message) {
   if (message.id && seenChatMessageIds.has(message.id)) return;
   if (message.id) seenChatMessageIds.add(message.id);
 
+  const row = document.createElement('div');
+  row.className = `chat-message-row${message.student_id === studentId ? ' mine' : ''}`;
+
+  const replyAction = document.createElement('span');
+  replyAction.className = 'chat-reply-action';
+  replyAction.textContent = '↩';
+  replyAction.setAttribute('aria-hidden', 'true');
+
   const wrapper = document.createElement('div');
   wrapper.className = `chat-message${message.student_id === studentId ? ' mine' : ''}`;
   const senderEl = document.createElement('strong');
   senderEl.textContent = sender;
+
+  const replySender = String(message.reply_to_sender || '');
+  const replyText = String(message.reply_to_message || '');
+  if (replySender && replyText) {
+    const quoteEl = document.createElement('div');
+    quoteEl.className = 'chat-reply-quote';
+    const quoteSenderEl = document.createElement('strong');
+    quoteSenderEl.textContent = replySender;
+    const quoteTextEl = document.createElement('span');
+    quoteTextEl.textContent = replyText;
+    quoteEl.append(quoteSenderEl, quoteTextEl);
+    wrapper.append(quoteEl);
+  }
+
   const textEl = document.createElement('span');
   textEl.textContent = text;
   wrapper.append(senderEl, textEl);
-  chatMessagesEl.appendChild(wrapper);
+  row.append(replyAction, wrapper);
+
+  let startX = 0;
+  let startY = 0;
+  let deltaX = 0;
+  let tracking = false;
+  let horizontalSwipe = false;
+  let activePointerId = null;
+
+  row.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    tracking = true;
+    horizontalSwipe = false;
+    activePointerId = event.pointerId;
+    startX = event.clientX;
+    startY = event.clientY;
+    deltaX = 0;
+  });
+
+  row.addEventListener('pointermove', (event) => {
+    if (!tracking) return;
+    const horizontal = event.clientX - startX;
+    const vertical = event.clientY - startY;
+    if (!horizontalSwipe && Math.max(Math.abs(horizontal), Math.abs(vertical)) < 8) return;
+    if (!horizontalSwipe && Math.abs(vertical) >= Math.abs(horizontal)) {
+      tracking = false;
+      row.style.transform = '';
+      row.classList.remove('swiping');
+      return;
+    }
+    horizontalSwipe = true;
+    row.setPointerCapture?.(event.pointerId);
+    if (event.cancelable) event.preventDefault();
+    if (horizontal <= 0) return;
+    deltaX = Math.min(horizontal, 72);
+    row.classList.add('swiping');
+    row.style.transform = `translateX(${deltaX}px)`;
+  });
+
+  row.addEventListener('pointerup', (event) => {
+    if (!tracking) return;
+    tracking = false;
+    if (activePointerId !== null && row.hasPointerCapture?.(activePointerId)) {
+      row.releasePointerCapture(activePointerId);
+    }
+    activePointerId = null;
+    row.style.transform = '';
+    row.classList.remove('swiping');
+    if (deltaX >= 44) {
+      row.classList.add('reply-ready');
+      setReplyTarget(message);
+      window.setTimeout(() => row.classList.remove('reply-ready'), 350);
+    }
+  });
+
+  row.addEventListener('pointercancel', () => {
+    tracking = false;
+    activePointerId = null;
+    row.style.transform = '';
+    row.classList.remove('swiping');
+  });
+
+  chatMessagesEl.appendChild(row);
   chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
 }
 
@@ -286,7 +703,7 @@ async function initializeChat() {
 
   const { data, error } = await supabase
     .from('chat_messages')
-    .select('id,sender,message,student_id,created_at,room')
+    .select('id,sender,message,student_id,created_at,room,reply_to_id,reply_to_sender,reply_to_message')
     .eq('room', CHAT_ROOM)
     .order('created_at', { ascending: true })
     .limit(100);
@@ -319,24 +736,41 @@ chatForm.addEventListener('submit', async (event) => {
   const text = chatInput.value.trim();
   if (!text) return;
 
-  const sender = chatNameInput.value.trim() || 'Student';
+  const sender = chatNameInput.value.trim();
+  if (!sender) {
+    chatStatus.textContent = 'Enter your name so other students can see who asked the question.';
+    chatNameInput.focus();
+    return;
+  }
   localStorage.setItem('anatomy-chat-name', sender);
   const message = {
     room: CHAT_ROOM,
     sender,
     message: text,
     student_id: studentId,
-    created_at: new Date().toISOString()
+    created_at: new Date().toISOString(),
+    reply_to_id: activeReply?.id || null,
+    reply_to_sender: activeReply?.sender || null,
+    reply_to_message: activeReply?.message || null
   };
 
   chatInput.value = '';
+  setReplyTarget(null);
 
   if (sharedChatReady && supabase) {
     chatStatus.textContent = 'Sending...';
     const { data, error } = await supabase
       .from('chat_messages')
-      .insert({ room: CHAT_ROOM, sender, message: text, student_id: studentId })
-      .select('id,sender,message,student_id,created_at,room')
+      .insert({
+        room: CHAT_ROOM,
+        sender,
+        message: text,
+        student_id: studentId,
+        reply_to_id: message.reply_to_id,
+        reply_to_sender: message.reply_to_sender,
+        reply_to_message: message.reply_to_message
+      })
+      .select('id,sender,message,student_id,created_at,room,reply_to_id,reply_to_sender,reply_to_message')
       .single();
 
     if (error) {
@@ -361,12 +795,6 @@ function initializeApp() {
   window.addEventListener('online', refreshConnectionStatus);
   window.addEventListener('offline', refreshConnectionStatus);
 
-  if (!import.meta.env.PROD) {
-    connectionStatusEl.textContent = 'Offline caching is enabled in the deployed app';
-    toggleSystem('skeletal', true);
-    return;
-  }
-
   if (!('serviceWorker' in navigator)) {
     connectionStatusEl.textContent = 'Offline caching is not supported by this browser';
     toggleSystem('skeletal', true);
@@ -374,9 +802,37 @@ function initializeApp() {
   }
 
   connectionStatusEl.textContent = 'Preparing offline support...';
-  navigator.serviceWorker.register(`${import.meta.env.BASE_URL}service-worker.js`)
-    .then(() => navigator.serviceWorker.ready)
-    .then(() => {
+  const hadServiceWorkerController = Boolean(navigator.serviceWorker.controller);
+  let reloadingForUpdate = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadServiceWorkerController) return;
+    if (reloadingForUpdate) return;
+    reloadingForUpdate = true;
+    window.location.reload();
+  });
+
+  navigator.serviceWorker.register(
+    `${import.meta.env.BASE_URL}service-worker.js`,
+    { updateViaCache: 'none' }
+  )
+    .then((registration) => {
+      const checkForUpdates = () => {
+        if (navigator.onLine) {
+          registration.update().catch((error) => {
+            console.error('Unable to check for app updates.', error);
+          });
+        }
+      };
+
+      checkForUpdates();
+      window.setInterval(() => {
+        checkForUpdates();
+      }, 60 * 60 * 1000);
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') checkForUpdates();
+      });
+
       offlineCacheReady = true;
       refreshConnectionStatus();
       toggleSystem('skeletal', true);
@@ -399,10 +855,14 @@ function buildStructureList(filterText = '') {
     return;
   }
   const query = filterText.toLowerCase();
+  const seenNames = new Set();
   interactableMeshes.forEach((mesh) => {
     if (!loadedSystems[mesh.userData.system]?.visible) return;
     const displayName = formatMeshName(mesh.name);
     if (!displayName.toLowerCase().includes(query) && !mesh.name.toLowerCase().includes(query)) return;
+    const structureKey = normalizeAnatomyKey(mesh.name);
+    if (seenNames.has(structureKey)) return;
+    seenNames.add(structureKey);
 
     const li = document.createElement('li');
     li.className = 'structure-item';

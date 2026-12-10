@@ -223,7 +223,8 @@
       font-size: 18px;
       padding: 2px 6px;
     }
-    #chat-name-row { display: flex; gap: 7px; }
+    #chat-name-row { display: flex; flex-direction: column; gap: 5px; }
+    #chat-name-label { color: #94a3b8; font-size: 11px; }
     #chat-name {
       width: 100%;
       min-height: 36px;
@@ -243,6 +244,38 @@
       gap: 7px;
       padding-right: 3px;
     }
+    .chat-message-row {
+      position: relative;
+      width: 100%;
+      display: flex;
+      transition: transform 180ms ease;
+      touch-action: pan-y;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .chat-message-row.mine { justify-content: flex-end; }
+    .chat-reply-action {
+      position: absolute;
+      left: 4px;
+      top: 50%;
+      width: 30px;
+      height: 30px;
+      transform: translateY(-50%) scale(0.75);
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: rgba(96, 165, 250, 0.18);
+      color: #93c5fd;
+      opacity: 0;
+      transition: opacity 120ms ease, transform 120ms ease;
+      pointer-events: none;
+    }
+    .chat-message-row.mine .chat-reply-action { left: 4px; }
+    .chat-message-row.swiping .chat-reply-action,
+    .chat-message-row.reply-ready .chat-reply-action {
+      opacity: 1;
+      transform: translateY(-50%) scale(1);
+    }
     .chat-message {
       max-width: 88%;
       align-self: flex-start;
@@ -259,6 +292,56 @@
       border-radius: 10px 10px 3px 10px;
     }
     .chat-message strong { display: block; color: #bfdbfe; font-size: 10px; margin-bottom: 3px; }
+    .chat-reply-quote {
+      margin-bottom: 6px;
+      padding: 5px 7px;
+      border-left: 3px solid #93c5fd;
+      border-radius: 4px;
+      background: rgba(15, 23, 42, 0.38);
+      color: #dbeafe;
+      font-size: 10px;
+      line-height: 1.25;
+      overflow-wrap: anywhere;
+    }
+    .chat-reply-quote strong { display: block; margin-bottom: 1px; color: #93c5fd; }
+    #chat-reply-preview {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      min-height: 48px;
+      padding: 7px 8px;
+      border-left: 3px solid #60a5fa;
+      border-radius: 7px;
+      background: rgba(30, 41, 59, 0.92);
+    }
+    #chat-reply-preview.visible { display: flex; }
+    #chat-reply-preview-copy { min-width: 0; flex: 1; }
+    #chat-reply-preview strong {
+      display: block;
+      color: #93c5fd;
+      font-size: 11px;
+      margin-bottom: 2px;
+    }
+    #chat-reply-preview-text {
+      display: block;
+      color: #cbd5e1;
+      font-size: 11px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #chat-reply-cancel {
+      width: 28px;
+      height: 28px;
+      flex: 0 0 28px;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      color: #94a3b8;
+      cursor: pointer;
+      font-size: 16px;
+    }
+    #chat-reply-cancel:hover { background: rgba(148, 163, 184, 0.12); color: #fff; }
     #chat-form { display: flex; gap: 7px; }
     #chat-input {
       flex: 1;
@@ -282,10 +365,140 @@
       cursor: pointer;
     }
 
+    #app-tabs {
+      position: fixed;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 40;
+      display: flex;
+      gap: 6px;
+      padding: 5px;
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.94);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+    #app-tabs button {
+      border: 0;
+      border-radius: 8px;
+      padding: 9px 14px;
+      background: transparent;
+      color: #cbd5e1;
+      font-size: 13px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    #app-tabs button[aria-pressed="true"] { background: #2563eb; color: #fff; }
+    #study-page, #leaderboard-page {
+      position: fixed;
+      inset: 74px 20px 20px;
+      z-index: 20;
+      overflow-y: auto;
+      padding: 24px;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 16px;
+      background: rgba(15, 23, 42, 0.96);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+    }
+    .study-content { width: min(720px, 100%); margin: 0 auto; }
+    .study-heading { margin: 8px 0 6px; color: #f8fafc; font-size: 25px; }
+    .study-subtitle { margin-bottom: 22px; color: #94a3b8; line-height: 1.5; }
+    .study-name-row { display: flex; gap: 8px; margin-bottom: 16px; }
+    #flashcard-name {
+      flex: 1;
+      min-width: 0;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 9px;
+      padding: 10px 12px;
+      background: rgba(30, 41, 59, 0.9);
+      color: #f8fafc;
+      font-size: 14px;
+    }
+    .study-primary, .study-secondary {
+      border: 0;
+      border-radius: 9px;
+      padding: 10px 16px;
+      color: white;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .study-primary { background: #2563eb; }
+    .study-secondary { background: #334155; }
+    .study-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    #flashcard {
+      margin-top: 16px;
+      padding: 24px;
+      border: 1px solid rgba(96, 165, 250, 0.32);
+      border-radius: 14px;
+      background: rgba(30, 41, 59, 0.76);
+      transition: transform 180ms ease, opacity 180ms ease;
+    }
+    #flashcard.swiping-up { transform: translateY(-42px); opacity: 0; }
+    #flashcard-progress { color: #93c5fd; font-size: 13px; font-weight: 700; }
+    #flashcard-prompt { margin: 16px 0 10px; color: #f8fafc; font-size: 20px; line-height: 1.35; }
+    #flashcard-fact { margin-bottom: 20px; color: #cbd5e1; line-height: 1.6; }
+    #flashcard-choices { display: grid; gap: 9px; }
+    .flashcard-choice {
+      width: 100%;
+      border: 1px solid rgba(148, 163, 184, 0.26);
+      border-radius: 9px;
+      padding: 12px 14px;
+      background: rgba(15, 23, 42, 0.72);
+      color: #e2e8f0;
+      text-align: left;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .flashcard-choice:not(:disabled):hover { border-color: #60a5fa; background: rgba(37, 99, 235, 0.18); }
+    .flashcard-choice:disabled { cursor: default; }
+    .flashcard-choice.correct { border-color: #22c55e; background: rgba(22, 101, 52, 0.35); color: #bbf7d0; }
+    .flashcard-choice.incorrect { border-color: #ef4444; background: rgba(127, 29, 29, 0.35); color: #fecaca; }
+    #flashcard-feedback, #flashcard-status, #leaderboard-status {
+      min-height: 22px;
+      margin-top: 14px;
+      color: #cbd5e1;
+      line-height: 1.5;
+    }
+    #flashcard-feedback.correct { color: #86efac; }
+    #flashcard-feedback.incorrect { color: #fca5a5; }
+    #flashcard-next { margin-top: 14px; }
+    .leaderboard-heading-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    #leaderboard-table-wrap { overflow-x: auto; margin-top: 18px; }
+    #leaderboard-table { width: 100%; border-collapse: collapse; text-align: left; }
+    #leaderboard-table th, #leaderboard-table td { padding: 12px 10px; border-bottom: 1px solid rgba(148, 163, 184, 0.16); }
+    #leaderboard-table th { color: #93c5fd; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+    #leaderboard-table td { color: #e2e8f0; }
+    body[data-view="flashcards"] #left-panel,
+    body[data-view="flashcards"] #right-panel,
+    body[data-view="flashcards"] #canvas-container,
+    body[data-view="flashcards"] #quiz-banner,
+    body[data-view="flashcards"] #chat-panel,
+    body[data-view="flashcards"] #chat-toggle,
+    body[data-view="leaderboard"] #left-panel,
+    body[data-view="leaderboard"] #right-panel,
+    body[data-view="leaderboard"] #canvas-container,
+    body[data-view="leaderboard"] #quiz-banner,
+    body[data-view="leaderboard"] #chat-panel,
+    body[data-view="leaderboard"] #chat-toggle { display: none !important; }
+
     @media (max-width: 760px) {
       body { width: 100%; height: 100dvh; min-height: 100dvh; }
       #canvas-container, #canvas-container canvas { width: 100vw !important; height: 100dvh !important; }
       #canvas-container canvas { touch-action: none; }
+      #app-tabs { top: calc(env(safe-area-inset-top, 0px) + 8px); width: max-content; max-width: calc(100vw - 16px); }
+      #app-tabs button { padding: 9px 11px; font-size: 12px; }
+      #study-page, #leaderboard-page {
+        inset: calc(env(safe-area-inset-top, 0px) + 62px) 8px calc(env(safe-area-inset-bottom, 0px) + 8px);
+        padding: 16px;
+      }
+      .study-heading { font-size: 22px; }
+      .study-name-row { flex-direction: column; }
+      .study-name-row button { min-height: 42px; }
+      #flashcard { padding: 16px; }
+      #flashcard-prompt { font-size: 18px; }
+      .flashcard-choice { min-height: 46px; }
+      #leaderboard-table th, #leaderboard-table td { padding: 10px 7px; font-size: 13px; }
       .panel { padding: 10px; border-radius: 12px; }
       #left-panel {
         top: calc(env(safe-area-inset-top, 0px) + 8px);
@@ -378,6 +591,50 @@
 </head>
 <body>
   <div id="canvas-container"></div>
+  <nav id="app-tabs" aria-label="Main navigation">
+    <button type="button" data-view="explorer" aria-pressed="true">3D Explorer</button>
+    <button type="button" data-view="flashcards" aria-pressed="false">Flashcards</button>
+    <button type="button" data-view="leaderboard" aria-pressed="false">Leaderboard</button>
+  </nav>
+
+  <main id="study-page" class="hidden">
+    <div class="study-content">
+      <h1 class="study-heading">Anatomy Flashcards</h1>
+      <p class="study-subtitle">Answer 10 multiple-choice questions. Each answer is checked immediately, and completed rounds add to your leaderboard score.</p>
+      <div class="study-name-row" id="flashcard-start-row">
+        <input id="flashcard-name" type="text" maxlength="40" placeholder="Enter your name for the leaderboard" aria-label="Leaderboard name" required />
+        <button id="flashcard-start" class="study-primary" type="button">Start 10-question round</button>
+      </div>
+      <div id="flashcard" class="hidden">
+        <div id="flashcard-progress"></div>
+        <h2 id="flashcard-prompt"></h2>
+        <p id="flashcard-fact"></p>
+        <div id="flashcard-choices"></div>
+        <p id="flashcard-feedback" aria-live="polite"></p>
+        <button id="flashcard-next" class="study-primary hidden" type="button">Next question</button>
+      </div>
+      <p id="flashcard-status" role="status" aria-live="polite"></p>
+    </div>
+  </main>
+
+  <main id="leaderboard-page" class="hidden">
+    <div class="study-content">
+      <div class="leaderboard-heading-row">
+        <div>
+          <h1 class="study-heading">Leaderboard</h1>
+          <p class="study-subtitle">Cumulative correct answers from completed flashcard rounds.</p>
+        </div>
+        <button id="leaderboard-refresh" class="study-secondary" type="button">Refresh</button>
+      </div>
+      <p id="leaderboard-status" role="status" aria-live="polite"></p>
+      <div id="leaderboard-table-wrap">
+        <table id="leaderboard-table">
+          <thead><tr><th>Rank</th><th>Student</th><th>Correct</th><th>Questions</th><th>Rounds</th></tr></thead>
+          <tbody id="leaderboard-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
 
   <!-- Quiz Mode Top HUD -->
   <div id="quiz-banner" class="hidden">
@@ -397,9 +654,17 @@
       <button id="chat-close" type="button" aria-label="Close chat">&times;</button>
     </div>
     <div id="chat-name-row">
-      <input id="chat-name" type="text" maxlength="40" placeholder="Your name" aria-label="Your name" />
+      <label id="chat-name-label" for="chat-name">Your name (shown with questions)</label>
+      <input id="chat-name" type="text" maxlength="40" placeholder="Your name" aria-label="Your name" required />
     </div>
     <div id="chat-messages" role="log" aria-live="polite"></div>
+    <div id="chat-reply-preview" aria-live="polite">
+      <div id="chat-reply-preview-copy">
+        <strong id="chat-reply-preview-sender">Replying</strong>
+        <span id="chat-reply-preview-text"></span>
+      </div>
+      <button id="chat-reply-cancel" type="button" aria-label="Cancel reply">&times;</button>
+    </div>
     <form id="chat-form">
       <input id="chat-input" type="text" maxlength="500" placeholder="Ask a study question..." autocomplete="off" aria-label="Chat message" />
       <button id="chat-send" type="submit">Send</button>

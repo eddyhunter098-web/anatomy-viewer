@@ -1,10 +1,12 @@
-const SHELL_CACHE = 'anatomy-viewer-shell-v2';
-const RUNTIME_CACHE = 'anatomy-viewer-runtime-v2';
+const SHELL_CACHE = 'anatomy-viewer-shell-v3';
+const RUNTIME_CACHE = 'anatomy-viewer-runtime-v3';
 const SHELL_FILES = [
   './',
   './index.html',
   './manifest.webmanifest',
   './anatomy-icon.svg',
+  './draco/draco_decoder.js',
+  './draco/draco_wasm_wrapper.js',
   './draco/draco_decoder.wasm'
 ];
 const MODEL_FILES = [
@@ -22,7 +24,33 @@ const MODEL_FILES = [
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(SHELL_CACHE);
-    await cache.addAll(SHELL_FILES.map((path) => new URL(path, self.registration.scope).href));
+    await Promise.allSettled(
+      SHELL_FILES.map((path) =>
+        cache.add(new URL(path, self.registration.scope).href)
+      )
+    );
+
+    const appShellUrl = new URL('./index.html', self.registration.scope).href;
+    try {
+      const appResponse = await fetch(appShellUrl, { cache: 'reload' });
+      if (appResponse.ok) {
+        await cache.put(appShellUrl, appResponse.clone());
+        const html = await appResponse.text();
+        const assetUrls = [...html.matchAll(/(?:src|href)=["']([^"']+)["']/gi)]
+          .map((match) => match[1])
+          .filter((url) => url && !url.startsWith('#') && !url.startsWith('data:'))
+          .map((url) => new URL(url, appShellUrl).href)
+          .filter((url) => {
+            const parsed = new URL(url);
+            return parsed.origin === self.location.origin &&
+              /\.(?:js|mjs|css|woff2?|ttf|svg|png|webp|jpg|jpeg|glb|wasm)(?:\?.*)?$/.test(parsed.pathname);
+          });
+        await Promise.allSettled(assetUrls.map((url) => cache.add(url)));
+      }
+    } catch (error) {
+      console.error('Unable to cache the application shell.', error);
+    }
+
     const modelCache = await caches.open(RUNTIME_CACHE);
     await Promise.allSettled(
       MODEL_FILES.map((path) =>

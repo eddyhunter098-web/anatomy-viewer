@@ -4,8 +4,16 @@ create table if not exists public.chat_messages (
   sender text not null check (char_length(sender) between 1 and 40),
   message text not null check (char_length(message) between 1 and 500),
   student_id text not null check (char_length(student_id) between 1 and 100),
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  reply_to_id bigint,
+  reply_to_sender text,
+  reply_to_message text
 );
+
+alter table public.chat_messages
+  add column if not exists reply_to_id bigint,
+  add column if not exists reply_to_sender text,
+  add column if not exists reply_to_message text;
 
 alter table public.chat_messages enable row level security;
 
@@ -44,3 +52,55 @@ begin
   end if;
 end
 $$;
+
+create table if not exists public.quiz_score_sessions (
+  session_id uuid primary key,
+  student_id text not null check (char_length(student_id) between 1 and 100),
+  student_name text not null check (char_length(student_name) between 1 and 40),
+  correct_answers integer not null check (correct_answers >= 0),
+  total_questions integer not null check (total_questions between 1 and 10),
+  created_at timestamptz not null default now(),
+  check (correct_answers <= total_questions)
+);
+
+alter table public.quiz_score_sessions enable row level security;
+
+drop policy if exists "Anyone can submit quiz scores"
+  on public.quiz_score_sessions
+;
+create policy "Anyone can submit quiz scores"
+  on public.quiz_score_sessions for insert
+  to anon, authenticated
+  with check (
+    char_length(student_id) between 1 and 100
+    and char_length(student_name) between 1 and 40
+    and correct_answers between 0 and total_questions
+    and total_questions between 1 and 10
+  );
+
+revoke all on public.quiz_score_sessions from anon, authenticated;
+grant insert on public.quiz_score_sessions to anon, authenticated;
+
+create or replace view public.quiz_leaderboard as
+with totals as (
+  select
+    student_id,
+    sum(correct_answers)::bigint as correct_answers,
+    sum(total_questions)::bigint as total_questions,
+    count(*)::bigint as rounds_played
+  from public.quiz_score_sessions
+  group by student_id
+),
+latest_names as (
+  select distinct on (student_id)
+    student_id,
+    student_name
+  from public.quiz_score_sessions
+  order by student_id, created_at desc, session_id desc
+)
+select totals.student_id, latest_names.student_name, totals.correct_answers,
+       totals.total_questions, totals.rounds_played
+from totals
+join latest_names using (student_id);
+
+grant select on public.quiz_leaderboard to anon, authenticated;
