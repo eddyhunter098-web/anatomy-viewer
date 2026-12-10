@@ -469,11 +469,13 @@ async function saveFlashcardResult() {
   flashcardResultSaved = true;
   const name = flashcardNameInput.value.trim();
   if (!navigator.onLine) {
-    flashcardStatusEl.textContent = `Round complete: ${flashcardCorrect} / ${flashcardQuestions.length}. Connect to the internet to save your score to the shared leaderboard.`;
+    saveLocalFlashcardResult(name);
+    flashcardStatusEl.textContent = `Round complete: ${flashcardCorrect} / ${flashcardQuestions.length}. Your score was saved on this device.`;
     return;
   }
   if (!supabase) {
-    flashcardStatusEl.textContent = `Round complete: ${flashcardCorrect} / ${flashcardQuestions.length}. Shared scores are unavailable because Supabase is not configured.`;
+    saveLocalFlashcardResult(name);
+    flashcardStatusEl.textContent = `Round complete: ${flashcardCorrect} / ${flashcardQuestions.length}. Your score was saved on this device.`;
     return;
   }
 
@@ -486,10 +488,76 @@ async function saveFlashcardResult() {
   });
   if (error) {
     console.error('Unable to save flashcard score.', error);
-    flashcardStatusEl.textContent = `Round complete: ${flashcardCorrect} / ${flashcardQuestions.length}. The score could not be saved; ask the site administrator to check the leaderboard database setup.`;
+    saveLocalFlashcardResult(name);
+    flashcardStatusEl.textContent = `Round complete: ${flashcardCorrect} / ${flashcardQuestions.length}. Database saving was unavailable, so your score was saved on this device.`;
     return;
   }
   flashcardStatusEl.textContent = `Round complete: ${flashcardCorrect} / ${flashcardQuestions.length}. Your score has been added to the shared leaderboard.`;
+}
+
+const LOCAL_LEADERBOARD_KEY = 'anatomy-local-leaderboard';
+
+function readLocalLeaderboard() {
+  try {
+    const scores = JSON.parse(localStorage.getItem(LOCAL_LEADERBOARD_KEY) || '[]');
+    return Array.isArray(scores) ? scores : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalFlashcardResult(name) {
+  const scores = readLocalLeaderboard();
+  scores.push({
+    session_id: flashcardRunId,
+    student_id: studentId,
+    student_name: name,
+    correct_answers: flashcardCorrect,
+    total_questions: flashcardQuestions.length,
+    created_at: new Date().toISOString()
+  });
+  localStorage.setItem(LOCAL_LEADERBOARD_KEY, JSON.stringify(scores.slice(-500)));
+}
+
+function aggregateLocalLeaderboard(scores) {
+  const totals = new Map();
+  scores.forEach((score) => {
+    const existing = totals.get(score.student_id) || {
+      student_id: score.student_id,
+      student_name: score.student_name,
+      correct_answers: 0,
+      total_questions: 0,
+      rounds_played: 0,
+      latest: score.created_at || ''
+    };
+    existing.correct_answers += Number(score.correct_answers) || 0;
+    existing.total_questions += Number(score.total_questions) || 0;
+    existing.rounds_played += 1;
+    if ((score.created_at || '') >= existing.latest) {
+      existing.student_name = score.student_name;
+      existing.latest = score.created_at || '';
+    }
+    totals.set(score.student_id, existing);
+  });
+  return [...totals.values()].sort((a, b) =>
+    b.correct_answers - a.correct_answers ||
+    b.total_questions - a.total_questions ||
+    a.student_name.localeCompare(b.student_name)
+  );
+}
+
+function renderLeaderboardRows(students) {
+  leaderboardBodyEl.replaceChildren();
+  students.forEach((student, index) => {
+    const row = document.createElement('tr');
+    [String(index + 1), student.student_name, String(student.correct_answers), String(student.total_questions), String(student.rounds_played)]
+      .forEach((value) => {
+        const cell = document.createElement('td');
+        cell.textContent = value;
+        row.appendChild(cell);
+      });
+    leaderboardBodyEl.appendChild(row);
+  });
 }
 
 flashcardNextBtn.addEventListener('click', async () => {
@@ -498,7 +566,11 @@ flashcardNextBtn.addEventListener('click', async () => {
 
 async function loadLeaderboard() {
   if (!supabase) {
-    leaderboardStatusEl.textContent = 'Shared leaderboard is unavailable because Supabase is not configured.';
+    const localStudents = aggregateLocalLeaderboard(readLocalLeaderboard());
+    renderLeaderboardRows(localStudents);
+    leaderboardStatusEl.textContent = localStudents.length
+      ? 'Device leaderboard - scores are saved on this browser.'
+      : 'No scores yet on this device. Complete a flashcard round to claim the first spot!';
     return;
   }
 
@@ -514,21 +586,15 @@ async function loadLeaderboard() {
 
   if (error) {
     console.error('Unable to load quiz leaderboard.', error);
-    leaderboardStatusEl.textContent = 'Leaderboard could not load. The site administrator may need to apply supabase/setup.sql.';
+    const localStudents = aggregateLocalLeaderboard(readLocalLeaderboard());
+    renderLeaderboardRows(localStudents);
+    leaderboardStatusEl.textContent = localStudents.length
+      ? 'Database leaderboard is unavailable. Showing scores saved on this device.'
+      : 'Database leaderboard is unavailable and no device scores exist yet.';
     return;
   }
 
-  leaderboardBodyEl.replaceChildren();
-  (data || []).forEach((student, index) => {
-    const row = document.createElement('tr');
-    [String(index + 1), student.student_name, String(student.correct_answers), String(student.total_questions), String(student.rounds_played)]
-      .forEach((value) => {
-        const cell = document.createElement('td');
-        cell.textContent = value;
-        row.appendChild(cell);
-      });
-    leaderboardBodyEl.appendChild(row);
-  });
+  renderLeaderboardRows(data || []);
   leaderboardStatusEl.textContent = data?.length ? 'Ranked by total correct answers, with total questions as the tiebreaker.' : 'No scores yet. Complete a flashcard round to claim the first spot!';
 }
 
