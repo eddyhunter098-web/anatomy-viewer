@@ -3,6 +3,12 @@ import * as THREE from 'three';
 import { createClient } from '@supabase/supabase-js';
 import { anatomyData } from './anatomyData.js';
 import {
+  formatMeshName,
+  getAnatomyInfo,
+  normalizeAnatomyKey,
+  registerAnatomyNode
+} from './anatomyLookup.js';
+import {
   scene, camera, controls, loader, renderer,
   loadedSystems, interactableMeshes, fitCameraToVisible
 } from './viewer.js';
@@ -83,55 +89,6 @@ detailsToggleBtn.addEventListener('click', () => {
   setMobilePanel(rightPanelEl, detailsToggleBtn, rightPanelEl.classList.contains('mobile-collapsed'));
 });
 
-function normalizeAnatomyKey(name) {
-  return name
-    .replace(/\.[lr]$/i, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_|_$/g, '');
-}
-
-const anatomyDataByName = new Map(
-  Object.entries(anatomyData).map(([key, info]) => [normalizeAnatomyKey(key), info])
-);
-
-function createFallbackAnatomyInfo(name) {
-  const displayName = name
-    .replace(/\.[lr]$/i, '')
-    .replace(/_/g, ' ')
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
-
-  return {
-    name: displayName,
-    location: 'Modeled anatomical structure.',
-    function: 'Available for identification and inspection in the 3D viewer.',
-    clinicalRelevance: 'Specific clinical information has not been added for this structure yet.'
-  };
-}
-
-function registerAnatomyNode(name) {
-  const key = normalizeAnatomyKey(name);
-  if (!key || anatomyDataByName.has(key) || anatomyDataByName.has(`${key}_muscle`)) return;
-  anatomyDataByName.set(key, createFallbackAnatomyInfo(name));
-}
-
-function getAnatomyInfo(name) {
-  const key = normalizeAnatomyKey(name);
-  const directMatch = anatomyDataByName.get(key) || anatomyDataByName.get(`${key}_muscle`);
-  if (directMatch) return directMatch;
-
-  const musclePart = key.replace(
-    /^(?:(?:long|short|humeral|ulnar|radial|deep|superficial|oblique|transverse|humero_ulnar)_head_of_|scapular_spinal_part_of_)/,
-    ''
-  );
-  if (musclePart === key) return undefined;
-
-  const parentMatch = anatomyDataByName.get(musclePart) || anatomyDataByName.get(`${musclePart}_muscle`);
-  if (parentMatch) return { ...parentMatch, name: undefined };
-
-  return createFallbackAnatomyInfo(name);
-}
-
 function getAnatomicalColor(meshName, systemName) {
   const lower = (meshName || '').toLowerCase();
   if (lower.includes('vein') || lower.includes('vena') || lower.includes('venous') || lower.includes('sinus')) return 0x2563eb;
@@ -148,12 +105,6 @@ function getAnatomicalColor(meshName, systemName) {
     'references points and movements': 0x38bdf8
   };
   return fallback[systemName] || 0xe2e8f0;
-}
-
-function formatMeshName(rawName) {
-  if (!rawName) return 'Unnamed Structure';
-  const baseName = rawName.replace(/\.[lr]$/i, '');
-  return getAnatomyInfo(rawName)?.name || baseName.replace(/_/g, ' ');
 }
 
 function toggleSystem(systemName, isVisible) {

@@ -188,8 +188,8 @@ export const anatomyData = {
   },
   Hip_bone: {
     name: "Hip Bone (Os Coxae)",
-    location: "Each hip bone forms the lateral part of the pelvis and joins the sacrum posteriorly.",
-    function: "Transfers trunk weight to the lower limbs, protects pelvic viscera, and forms the acetabulum and obturator foramen.",
+    location: "One half of the pelvic girdle. The adult hip bone is formed by the fused ilium, ischium, and pubis; the pubis is its anterior-inferior part.",
+    function: "Transfers trunk weight to the lower limbs, protects pelvic viscera, and forms the acetabulum and obturator foramen. This model labels the whole hip bone, not the pubis alone.",
     clinicalRelevance: "Pelvic-ring fractures can be associated with major hemorrhage and injury to pelvic organs."
   },
   Sternum: {
@@ -225,6 +225,12 @@ export const anatomyData = {
     location: "Synovial ball-and-socket joint between the femoral head and acetabulum, deepened by the acetabular labrum.",
     function: "Supports body weight while allowing flexion, extension, abduction, adduction, and rotation.",
     clinicalRelevance: "Osteoarthritis commonly affects the hip; femoral-neck fractures can disrupt blood supply to the femoral head."
+  },
+  Pubic_symphysis: {
+    name: "Pubic Symphysis",
+    location: "Secondary cartilaginous joint at the anterior midline between the bodies of the left and right pubic bones.",
+    function: "Unites the two hip bones while allowing small movements; the fibrocartilaginous interpubic disc helps absorb forces through the pelvic ring.",
+    clinicalRelevance: "The joint normally widens during pregnancy; separation beyond the expected range can cause pelvic pain and instability."
   },
   Knee_joint: {
     name: "Knee Joint",
@@ -1506,6 +1512,312 @@ export const anatomyData = {
     clinicalRelevance: "It commonly pierces deep fascia in the popliteal region before joining the popliteal vein."
   }
 };
+
+function addBoneRecord(key, name, location, functionDescription, clinicalRelevance) {
+  anatomyData[key] = { name, location, function: functionDescription, clinicalRelevance };
+}
+
+for (const [level, region] of [
+  ...["C3", "C4", "C5", "C6", "C7"].map((level) => [level, "cervical"]),
+  ...Array.from({ length: 12 }, (_, index) => [`T${index + 1}`, "thoracic"]),
+  ...Array.from({ length: 5 }, (_, index) => [`L${index + 1}`, "lumbar"])
+]) {
+  const ordinal = Number(level.slice(1));
+  const regionLabel = region === "cervical" ? "neck" : region === "thoracic" ? "thoracic cage" : "lower back";
+  const levelDescription = region === "cervical"
+    ? `Cervical vertebra ${level.slice(1)} in the neck.`
+    : region === "thoracic"
+      ? `Thoracic vertebra ${ordinal} (T${ordinal}) in the mid-back.`
+      : `Lumbar vertebra ${ordinal} (L${ordinal}) in the lower back.`;
+  const specialNote = level === "T12"
+    ? "T12 is the lowest thoracic vertebra and articulates with the twelfth ribs."
+    : level === "C7"
+      ? "C7 is the prominent vertebra at the base of the neck."
+      : level === "L5"
+        ? "L5 is the lowest lumbar vertebra and articulates with the sacrum."
+        : "";
+  addBoneRecord(
+    `vertebra_${level.toLowerCase()}`,
+    `Vertebra ${level}`,
+    `${levelDescription} It lies within the ${regionLabel} portion of the vertebral column.`,
+    "Supports the trunk, protects the spinal cord and nerve roots, and provides attachment for spinal ligaments and muscles.",
+    `${specialNote ? `${specialNote} ` : ""}Fractures or degeneration at this level may affect nearby spinal nerves; clinical significance depends on the injury and individual anatomy.`
+  );
+}
+
+addBoneRecord(
+  "atlas_c1",
+  "Atlas (C1)",
+  "First cervical vertebra immediately below the skull.",
+  "Supports the occipital condyles and permits much of the nodding movement at the atlanto-occipital joints.",
+  "Fracture can compromise the upper cervical spine; stability of the transverse ligament is important for the dens."
+);
+addBoneRecord(
+  "axis_c2",
+  "Axis (C2)",
+  "Second cervical vertebra, immediately inferior to the atlas.",
+  "Its dens forms a pivot for rotation of the atlas and head at the atlanto-axial joint.",
+  "Dens fractures can destabilize the upper cervical spine and may threaten the spinal cord."
+);
+
+const ribOrdinals = [
+  "first", "second", "third", "fourth", "fifth", "sixth",
+  "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"
+];
+for (let index = 0; index < ribOrdinals.length; index++) {
+  const ordinal = ribOrdinals[index];
+  const number = index + 1;
+  const ribClass = number <= 7 ? "true rib" : number <= 10 ? "false rib" : "floating rib";
+  addBoneRecord(
+    `${ordinal}_rib`,
+    `${ordinal.charAt(0).toUpperCase()}${ordinal.slice(1)} Rib`,
+    `Rib ${number} in the thoracic wall; it articulates posteriorly with thoracic vertebrae. It is a ${ribClass}.`,
+    "Protects thoracic organs and provides attachment for intercostal muscles; rib movement contributes to ventilation.",
+    `${number <= 7 ? "Directly connected to the sternum by its own costal cartilage." : number <= 10 ? "Its costal cartilage joins the cartilage above to contribute to the costal margin." : "Its anterior end does not attach to the sternum."} Rib fractures can injure nearby pleura, lung, or intercostal structures.`
+  );
+}
+
+for (let number = 1; number <= 10; number++) {
+  const ordinal = ribOrdinals[number - 1];
+  addBoneRecord(
+    `costal_cartilage_of_${ordinal}_rib`,
+    `Costal Cartilage of the ${ordinal.charAt(0).toUpperCase()}${ordinal.slice(1)} Rib`,
+    `Hyaline cartilage continuing anteriorly from rib ${number} to the sternum or, for ribs 8-10, to the costal cartilage above.`,
+    "Provides an elastic anterior connection for the ribs and allows the thoracic cage to move during breathing.",
+    "Calcification and reduced flexibility can occur with age; inflammation at a costochondral junction can cause localized chest-wall pain."
+  );
+}
+
+for (const [key, name, location, functionDescription, clinicalRelevance] of [
+  ["manubrium_of_sternum", "Manubrium of Sternum", "Broad superior part of the sternum; articulates with the clavicles and first costal cartilages.", "Anchors the clavicles and upper thoracic cage and protects structures behind the superior sternum.", "The jugular notch and sternal angle are important surface landmarks."],
+  ["body_of_sternum", "Body of Sternum", "Elongated middle part of the sternum, joined to the manubrium and xiphoid process.", "Receives costal cartilages, helps protect mediastinal organs, and provides attachment for thoracic muscles.", "Sternal fractures may accompany significant blunt chest trauma."],
+  ["xiphoid_process", "Xiphoid Process", "Small inferior part of the sternum; its shape and degree of ossification vary with age.", "Provides attachment for the diaphragm and abdominal wall muscles.", "It is a landmark for the inferior sternum; forceful pressure over it should be avoided during CPR."],
+  ["sacrum", "Sacrum", "Triangular fused bone at the base of the vertebral column, between the hip bones.", "Transfers trunk weight to the pelvic girdle and forms the posterior wall of the pelvis.", "Sacral foramina transmit sacral nerve roots; fractures can affect pelvic stability or these nerves."],
+  ["coccyx", "Coccyx", "Small terminal bone below the sacrum, usually formed from several fused coccygeal vertebrae.", "Provides attachment for pelvic-floor muscles and ligaments.", "A direct fall can cause coccydynia (tailbone pain)."],
+  ["sesamoid_bones_of_foot", "Sesamoid Bones of the Foot", "Usually two small sesamoid bones embedded in the tendon of flexor hallucis brevis beneath the first metatarsal head.", "Protect the tendon and improve its leverage during great-toe flexion and push-off.", "Sesamoid injury or inflammation can cause plantar pain beneath the first metatarsophalangeal joint."]
+]) {
+  addBoneRecord(key, name, location, functionDescription, clinicalRelevance);
+}
+
+for (const [key, name, location, functionDescription, clinicalRelevance] of [
+  ["frontal_bone", "Frontal Bone", "Forms the forehead, roof of the orbits, and much of the anterior cranial floor.", "Protects the frontal lobes and contributes to the orbital and nasal cavities.", "Frontal sinus disease and fractures may involve the orbit or anterior cranial fossa."],
+  ["ethmoid_bone", "Ethmoid Bone", "Light bone between the orbits, forming part of the nasal cavity, medial orbital walls, and anterior cranial floor.", "Separates the nasal cavity from the cranial cavity and supports olfactory structures.", "The thin cribriform plate can be injured with trauma to the anterior cranial base."],
+  ["maxilla", "Maxilla", "Paired bones forming the upper jaw, anterior hard palate, and parts of the orbit and nasal cavity.", "Supports the upper teeth and helps form the face, palate, and boundaries of the nasal and orbital cavities.", "Maxillary fractures can affect the orbit, nasal airway, and occlusion."],
+  ["nasal_bone", "Nasal Bone", "Paired small bones forming the bridge of the nose.", "Supports the upper bony framework of the external nose.", "Nasal bones are among the facial bones commonly fractured by direct impact."],
+  ["lacrimal_bone", "Lacrimal Bone", "Small paired bone in the medial wall of each orbit, adjacent to the lacrimal sac.", "Contributes to the orbit and the channel for tear drainage into the nasal cavity.", "Injury near the medial orbital wall can affect the lacrimal drainage pathway."],
+  ["palatine_bone", "Palatine Bone", "Paired L-shaped bones forming the posterior hard palate and parts of the nasal cavity and orbit.", "Separates the oral and nasal cavities posteriorly and contributes to the pterygopalatine region.", "Clefts involving the posterior palate can affect feeding and speech."],
+  ["parietal_bone", "Parietal Bone", "Paired bones forming much of the roof and sides of the cranial vault.", "Protects the cerebral hemispheres and provides attachment for cranial membranes and muscles.", "The thin temporal region is vulnerable to fracture and injury of the middle meningeal artery."],
+  ["temporal_bone", "Temporal Bone", "Paired bones forming the inferolateral cranial vault and housing structures of the ear.", "Protects the organs of hearing and balance and contributes to the temporomandibular joint.", "Temporal bone fractures may affect the facial nerve, middle ear, or inner ear."],
+  ["occipital_bone", "Occipital Bone", "Forms the posterior and inferior cranial vault around the foramen magnum.", "Supports the skull on the vertebral column and provides passage for the brainstem and spinal cord.", "Fractures near the foramen magnum can endanger the brainstem and upper spinal cord."],
+  ["sphenoid_bone", "Sphenoid Bone", "Central bone at the base of the skull, extending into the cranial floor and lateral skull.", "Contributes to the cranial base and orbits and houses the sella turcica for the pituitary gland.", "The optic canal and cavernous sinus are closely related to the sphenoid."],
+  ["mandible", "Mandible", "Movable lower jaw; its condyles articulate with the temporal bones.", "Supports the lower teeth and enables chewing and speech through movement at the temporomandibular joints.", "Mandibular fractures can affect dental alignment and the inferior alveolar nerve."],
+  ["vomer", "Vomer", "Thin midline bone forming the posteroinferior part of the nasal septum.", "Separates the right and left nasal passages posteriorly.", "Septal deviation can contribute to nasal airflow obstruction."],
+  ["zygomatic_bone", "Zygomatic Bone", "Paired cheekbones forming the prominence of the face and part of each orbit.", "Contributes to the lateral orbital wall and provides attachment for muscles of facial expression and mastication.", "Zygomaticomaxillary complex fractures can affect facial contour and eye movement."],
+  ["inferior_nasal_concha_bone", "Inferior Nasal Concha", "Separate paired bones projecting from the lateral walls of the nasal cavity.", "Increase nasal mucosal surface area and help warm, humidify, and filter inspired air.", "Enlargement can contribute to nasal obstruction."],
+  ["incus", "Incus", "Middle ossicle of the auditory chain, between the malleus and stapes in the middle ear.", "Transmits vibrations from the malleus to the stapes.", "Disruption of the ossicular chain can cause conductive hearing loss."],
+  ["malleus", "Malleus", "Lateral ossicle of the middle ear; its handle is attached to the tympanic membrane.", "Transfers tympanic-membrane vibrations to the incus.", "Ossicular injury or fixation can impair sound transmission."],
+  ["stapes", "Stapes", "Medial ossicle of the middle ear; its footplate sits in the oval window.", "Transfers ossicular vibrations to the inner-ear fluids at the oval window.", "Stapes fixation, as in otosclerosis, can cause conductive hearing loss."]
+]) {
+  addBoneRecord(key, name, location, functionDescription, clinicalRelevance);
+}
+
+for (const [key, name, region, functionDescription] of [
+  ["anterior_cells_of_ethmoid_bone", "Anterior Ethmoidal Air Cells", "Anterior ethmoid labyrinth between the nasal cavity and orbit.", "Part of the paranasal sinus system; mucosa-lined spaces help condition inspired air and contribute to voice resonance."],
+  ["middle_cells_of_ethmoid_bone", "Middle Ethmoidal Air Cells", "Middle ethmoid labyrinth, draining toward the middle nasal meatus.", "Part of the paranasal sinus system; mucosa-lined spaces help condition inspired air and contribute to voice resonance."],
+  ["posterior_cells_of_ethmoid_bone", "Posterior Ethmoidal Air Cells", "Posterior ethmoid labyrinth near the sphenoid sinus and orbit.", "Part of the paranasal sinus system; mucosa-lined spaces help condition inspired air and contribute to voice resonance."],
+  ["sinus_of_frontal_bone", "Frontal Sinus", "Paired air space within the frontal bone, draining into the nasal cavity.", "A paranasal sinus that contributes to mucociliary clearance and resonance of the voice."],
+  ["sinus_of_sphenoid_bone", "Sphenoidal Sinus", "Air space within the body of the sphenoid, posterior to the nasal cavity.", "A paranasal sinus that contributes to mucociliary clearance and resonance of the voice."]
+]) {
+  addBoneRecord(key, name, region, functionDescription, "Sinus inflammation or blockage can impair drainage; nearby orbital and cranial structures are clinically important.");
+}
+
+for (const [key, name, location, functionDescription, clinicalRelevance] of [
+  ["arytenoid_cartilage", "Arytenoid Cartilage", "Paired pyramidal cartilages on the superior surface of the cricoid lamina in the larynx.", "Anchor the vocal ligaments and move to open, close, and adjust the vocal folds.", "Arytenoid movement and position are important for voice and airway protection."],
+  ["corniculate_cartilage", "Corniculate Cartilage", "Small paired elastic cartilages at the apices of the arytenoid cartilages.", "Support the aryepiglottic folds at the laryngeal inlet.", "They are landmarks in endoscopic assessment of the laryngeal inlet."],
+  ["cricoid_cartilage", "Cricoid Cartilage", "Complete ring of hyaline cartilage below the thyroid cartilage and above the trachea.", "Maintains an open laryngeal airway and supports the laryngeal framework.", "It is a landmark for airway management; pressure must be applied with care."],
+  ["thyroid_cartilage", "Thyroid Cartilage", "Largest laryngeal cartilage, forming the anterior and lateral walls of the larynx.", "Protects the vocal folds and provides attachment for laryngeal muscles and ligaments.", "Its prominence varies; laryngeal trauma can affect the airway and voice."],
+  ["nasal_septal_cartilage", "Nasal Septal Cartilage", "Anterior cartilaginous part of the nasal septum.", "Supports the anterior nose and separates the nasal passages anteriorly.", "Septal injury or deviation may alter nasal airflow."],
+  ["major_alar_cartilage", "Major Alar Cartilage", "Paired cartilages forming much of the framework of the nasal tip and nostrils.", "Supports the external nasal openings while allowing their shape to change during breathing.", "Injury or scarring may narrow the nasal vestibule."],
+  ["lateral_process_of_nasal_septal_cartilage", "Lateral Process of Nasal Septal Cartilage", "Lateral extension of the septal cartilage into the framework of the external nose.", "Contributes support to the lateral nasal wall and nasal valve region.", "The nasal valve is a clinically important site of airflow resistance."]
+]) {
+  addBoneRecord(key, name, location, functionDescription, clinicalRelevance);
+}
+
+const toothNames = [
+  ["medial_incisor", "Medial Incisor", "Incises food."],
+  ["lateral_incisor", "Lateral Incisor", "Incises and helps guide food."],
+  ["canine", "Canine", "Tears food and helps guide dental occlusion."],
+  ["first_premolar", "First Premolar", "Crushes and grinds food."],
+  ["second_premolar", "Second Premolar", "Crushes and grinds food."],
+  ["first_molar_tooth", "First Molar", "Grinds food and bears substantial chewing forces."],
+  ["second_molar_tooth", "Second Molar", "Grinds food and bears substantial chewing forces."]
+];
+for (const jaw of ["upper", "lower"]) {
+  for (const [kind, label, functionDescription] of toothNames) {
+    const key = `${jaw}_${kind}`;
+    const jawLabel = jaw === "upper" ? "maxilla" : "mandible";
+    addBoneRecord(
+      key,
+      `${jaw.charAt(0).toUpperCase()}${jaw.slice(1)} ${label}`,
+      `Permanent ${label.toLowerCase()} in the ${jaw} dental arch, anchored in the alveolar process of the ${jawLabel}.`,
+      `${functionDescription} The tooth works with opposing teeth to process food during mastication.`,
+      "Dental caries, periodontal disease, or trauma can impair chewing and may require dental treatment."
+    );
+  }
+}
+
+function addMuscleRecord(key, name, origin, insertion, action, innervation, clinicalRelevance) {
+  anatomyData[key] = { name, origin, insertion, action, innervation, clinicalRelevance };
+}
+
+for (const [key, name, origin, insertion, action, innervation, clinicalRelevance] of [
+  ["Abductor_digiti_minimi_of_foot_muscle", "Abductor Digiti Minimi of Foot", "Calcaneal tuberosity and plantar aponeurosis.", "Base of proximal phalanx of fifth toe.", "Abducts and flexes the fifth toe; supports the lateral arch.", "Lateral plantar nerve (S1-S2).", "Can be strained by repetitive pressure along the lateral plantar foot."],
+  ["Abductor_digiti_minimi_of_hand_muscle", "Abductor Digiti Minimi of Hand", "Pisiform and pisohamate ligament.", "Ulnar base of proximal phalanx of little finger.", "Abducts the little finger at the metacarpophalangeal joint.", "Deep branch of ulnar nerve (C8-T1).", "Weakness may reduce finger spreading and precision grip."],
+  ["Abductor_hallucis_muscle", "Abductor Hallucis", "Medial calcaneal tubercle, flexor retinaculum, and plantar aponeurosis.", "Medial base of proximal phalanx of great toe.", "Abducts and flexes the great toe; supports the medial arch.", "Medial plantar nerve (S2-S3).", "Contributes to support of the medial longitudinal arch."],
+  ["Adductor_minimus_muscle", "Adductor Minimus", "Inferior pubic ramus.", "Gluteal tuberosity and proximal linea aspera of femur.", "Adducts the thigh; often described as the proximal part of adductor magnus.", "Obturator nerve (L2-L4); variable sciatic contribution.", "May be considered a distinct portion of adductor magnus."],
+  ["Anconeus_muscle", "Anconeus", "Lateral epicondyle of humerus.", "Lateral olecranon and proximal posterior ulna.", "Assists elbow extension and stabilizes the elbow.", "Radial nerve (C7-T1).", "Contributes to posterolateral elbow stability."],
+  ["Bucinator_muscle", "Buccinator", "Alveolar processes of maxilla and mandible and pterygomandibular raphe.", "Modiolus and orbicularis oris at the mouth angle.", "Compresses the cheek and keeps food between the teeth during chewing.", "Buccal branches of facial nerve (CN VII).", "Facial nerve weakness can impair cheek inflation and oral clearance."],
+  ["Coccygeus_muscle", "Coccygeus", "Ischial spine and sacrospinous ligament.", "Inferior sacrum and coccyx.", "Supports pelvic viscera and draws the coccyx forward.", "Branches of sacral plexus (S4-S5).", "Forms the posterolateral pelvic diaphragm with levator ani."],
+  ["Corrugator_supercilii_muscle", "Corrugator Supercilii", "Medial superciliary arch.", "Skin of medial eyebrow.", "Draws eyebrow medially and downward.", "Temporal branches of facial nerve (CN VII).", "Contributes to frowning and glabellar lines."],
+  ["Depressor_anguli_oris_muscle", "Depressor Anguli Oris", "Oblique line of mandible.", "Modiolus and angle of mouth.", "Depresses the angle of the mouth.", "Marginal mandibular branch of facial nerve (CN VII).", "Weakness may contribute to lower facial asymmetry."],
+  ["Depressor_labii_inferioris_muscle", "Depressor Labii Inferioris", "Oblique line of mandible.", "Skin and mucosa of lower lip.", "Depresses and everts the lower lip.", "Marginal mandibular branch of facial nerve (CN VII).", "Contributes to lower-lip movement and facial expression."],
+  ["Depressor_septi_nasi_muscle", "Depressor Septi Nasi", "Incisive fossa of maxilla.", "Nasal septum and alar cartilage.", "Pulls the nasal tip and septum inferiorly.", "Buccal branches of facial nerve (CN VII).", "Can alter nasal-tip movement during facial expression."],
+  ["Diaphragm_muscle", "Diaphragm", "Xiphoid, inner lower six ribs and costal cartilages, lumbar crura, and arcuate ligaments.", "Central tendon.", "Primary muscle of inspiration; also raises intra-abdominal pressure.", "Phrenic nerves (C3-C5); peripheral sensory supply includes lower intercostal nerves.", "Phrenic nerve injury can impair ventilation."],
+  ["Dorsal_interossei_muscles_of_foot", "Dorsal Interossei of Foot", "Adjacent surfaces of metatarsals.", "Bases of proximal phalanges and extensor expansions of toes 2-4.", "Abduct toes 2-4 from the second toe; assist MTP flexion and IP extension.", "Lateral plantar nerve (S2-S3).", "Stabilize toe alignment and the forefoot during stance."],
+  ["Dorsal_interossei_muscles_of_hand", "Dorsal Interossei of Hand", "Adjacent surfaces of metacarpals.", "Bases of proximal phalanges and extensor expansions of digits 2-4.", "Abduct fingers from the third digit; assist MCP flexion and IP extension.", "Deep branch of ulnar nerve (C8-T1).", "The mnemonic DAB describes dorsal interossei abducting the fingers."],
+  ["Extensor_digiti_minimi_muscle", "Extensor Digiti Minimi", "Common extensor tendon at lateral epicondyle.", "Extensor expansion of fifth digit.", "Extends the little finger and assists wrist extension.", "Posterior interosseous nerve (C7-C8).", "Acts with extensor digitorum; its tendon may be divided or absent."],
+  ["Extensor_hallucis_brevis_muscle", "Extensor Hallucis Brevis", "Superolateral calcaneus and inferior extensor retinaculum.", "Dorsal base of proximal phalanx of great toe.", "Extends the great toe at the metatarsophalangeal joint.", "Deep fibular nerve (L5-S1).", "Part of extensor digitorum brevis."],
+  ["Extensor_indicis_muscle", "Extensor Indicis", "Posterior distal ulna and interosseous membrane.", "Extensor expansion of index finger.", "Extends the index finger independently and assists wrist extension.", "Posterior interosseous nerve (C7-C8).", "Allows independent index-finger extension."],
+  ["External_abdominal_oblique_muscle", "External Abdominal Oblique", "External surfaces of ribs 5-12.", "Linea alba, pubic tubercle, and anterior iliac crest.", "Compresses abdominal contents; flexes trunk and rotates it contralaterally.", "Thoracoabdominal nerves (T7-T11) and subcostal nerve (T12).", "Its aponeurosis contributes to the anterior rectus sheath and inguinal ligament."],
+  ["External_intercostal_muscles", "External Intercostals", "Inferior border of each rib.", "Superior border of the rib below.", "Elevate ribs during inspiration.", "Intercostal nerves (T1-T11).", "Support thoracic-wall movement during breathing."],
+  ["Flexor_digiti_minimi_of_foot_muscle", "Flexor Digiti Minimi of Foot", "Base of fifth metatarsal and long plantar ligament.", "Base of proximal phalanx of fifth toe.", "Flexes the fifth toe at the metatarsophalangeal joint.", "Lateral plantar nerve (S2-S3).", "Contributes to lateral forefoot movement and stability."],
+  ["Flexor_digiti_minimi_of_hand_muscle", "Flexor Digiti Minimi of Hand", "Hook of hamate and flexor retinaculum.", "Base of proximal phalanx of little finger.", "Flexes the little finger at the metacarpophalangeal joint.", "Deep branch of ulnar nerve (C8-T1).", "Contributes to cupping the palm and little-finger flexion."],
+  ["Frontalis_muscle", "Frontalis", "Epicranial aponeurosis.", "Skin of eyebrows and root of nose.", "Elevates eyebrows and wrinkles forehead.", "Temporal branches of facial nerve (CN VII).", "Often assessed during facial-nerve examination."],
+  ["Genioglossus_muscle", "Genioglossus", "Superior mental spine of mandible.", "Tongue and body of hyoid.", "Protrudes and depresses tongue and helps keep it from falling posteriorly.", "Hypoglossal nerve (CN XII).", "Bilateral weakness can impair tongue protrusion and airway protection."],
+  ["Geniohyoid_muscle", "Geniohyoid", "Inferior mental spine of mandible.", "Body of hyoid.", "Draws hyoid anterosuperiorly during swallowing and may depress mandible.", "C1 fibers traveling with hypoglossal nerve (CN XII).", "Assists hyoid movement during swallowing."],
+  ["Hyoglossus_muscle", "Hyoglossus", "Body and greater horn of hyoid.", "Lateral tongue.", "Depresses and retracts tongue.", "Hypoglossal nerve (CN XII).", "Lingual artery passes deep to it."],
+  ["Iliococcygeus_muscle", "Iliococcygeus", "Tendinous arch of levator ani and ischial spine.", "Coccyx and anococcygeal body.", "Supports pelvic viscera and elevates pelvic floor.", "Nerve to levator ani (S3-S4); variable pudendal contribution.", "Forms the posterolateral portion of levator ani."],
+  ["Iliocostalis_lumborum_muscle", "Iliocostalis Lumborum", "Common erector-spinae tendon from posterior iliac crest, sacrum, and lumbar spinous processes.", "Angles of lower ribs and lumbar transverse processes.", "Extends and laterally flexes the vertebral column.", "Posterior rami of spinal nerves.", "Lateral column of erector spinae; assists posture."],
+  ["Iliocostalis_thoracis_muscle", "Iliocostalis Thoracis", "Angles of lower ribs.", "Angles of upper ribs and transverse process of C7.", "Extends and laterally flexes the thoracic spine.", "Posterior rami of spinal nerves.", "Part of the erector-spinae group."],
+  ["Iliocostalis_colli_muscle", "Iliocostalis Cervicis", "Angles of ribs 3-6.", "Posterior tubercles of transverse processes C4-C6.", "Extends and laterally flexes the neck.", "Posterior rami of spinal nerves.", "Part of the erector-spinae group acting on the neck."],
+  ["Inferior_gemellus_muscle", "Inferior Gemellus", "Upper ischial tuberosity.", "Joins obturator internus tendon to medial greater trochanter.", "Laterally rotates extended thigh; abducts flexed thigh and stabilizes hip.", "Nerve to quadratus femoris (L4-S1).", "Reinforces the posterior hip with obturator internus."],
+  ["Inferior_oblique_muscle", "Inferior Oblique (Eye)", "Anteromedial orbital floor.", "Posterolateral surface of eyeball.", "Elevates and abducts the eye; assists extorsion.", "Oculomotor nerve (CN III), inferior division.", "Tested with the eye adducted and then elevated."],
+  ["Inferior_rectus_muscle", "Inferior Rectus (Eye)", "Common tendinous ring.", "Inferior eyeball anterior to equator.", "Depresses the eye; assists adduction and extorsion.", "Oculomotor nerve (CN III), inferior division.", "Oculomotor palsy can impair depression of the adducted eye."],
+  ["Innermost_intercostal_muscles", "Innermost Intercostals", "Internal surfaces of ribs, deep to internal intercostals.", "Internal surface of rib below.", "Assist rib depression and stabilization during forced expiration.", "Intercostal nerves (T1-T11).", "Deepest muscular layer of the thoracic wall."],
+  ["Internal_abdominal_oblique_muscle", "Internal Abdominal Oblique", "Thoracolumbar fascia, iliac crest, and inguinal ligament.", "Ribs 10-12, linea alba, and pubis via conjoint tendon.", "Compresses abdomen, flexes trunk, and rotates it ipsilaterally.", "T7-T12 and iliohypogastric/ilioinguinal nerves (L1).", "Aponeurosis contributes to rectus sheath and conjoint tendon."],
+  ["Internal_intercostal_muscles", "Internal Intercostals", "Costal groove and inferior border of each rib.", "Superior border of rib below.", "Interosseous fibers depress ribs; interchondral fibers can elevate them.", "Intercostal nerves (T1-T11).", "Assist forced breathing and stabilize intercostal spaces."],
+  ["Lateral_crico_arytenoid_muscle", "Lateral Cricoarytenoid", "Superior border of cricoid arch.", "Muscular process of arytenoid cartilage.", "Adducts vocal folds by medially rotating arytenoids.", "Recurrent laryngeal nerve (CN X).", "Important intrinsic muscle for glottic closure."],
+  ["Lateral_rectus_muscle", "Lateral Rectus (Eye)", "Common tendinous ring.", "Lateral eyeball anterior to equator.", "Abducts the eye.", "Abducens nerve (CN VI).", "Abducens palsy can cause medial deviation of the eye."],
+  ["Levator_anguli_oris_muscle", "Levator Anguli Oris", "Canine fossa of maxilla.", "Modiolus and angle of mouth.", "Elevates the angle of the mouth.", "Facial nerve (CN VII), buccal and zygomatic branches.", "Contributes to smiling."],
+  ["Levator_labii_superioris_muscle", "Levator Labii Superioris", "Infraorbital margin of maxilla.", "Skin and muscle of upper lip.", "Elevates and everts upper lip.", "Facial nerve (CN VII), zygomatic and buccal branches.", "Contributes to upper-lip movement."],
+  ["Levator_palpebrae_superioris_muscle", "Levator Palpebrae Superioris", "Lesser wing of sphenoid above optic canal.", "Superior tarsus and skin of upper eyelid.", "Elevates upper eyelid.", "Oculomotor nerve (CN III); superior tarsal muscle also receives sympathetic fibers.", "Oculomotor palsy can cause ptosis."],
+  ["Longissimus_thoracis_muscle", "Longissimus Thoracis", "Common erector-spinae tendon and lumbar transverse processes.", "Thoracic transverse processes and ribs.", "Extends and laterally flexes vertebral column.", "Posterior rami of spinal nerves.", "Intermediate column of erector spinae."],
+  ["Longissimus_colli_muscle", "Longissimus Cervicis", "Transverse processes of upper thoracic vertebrae.", "Posterior tubercles of transverse processes C2-C6.", "Extends and laterally flexes neck.", "Posterior rami of spinal nerves.", "Links upper thoracic and cervical regions."],
+  ["Longissimus_capitis_muscle", "Longissimus Capitis", "Upper thoracic transverse and lower cervical articular processes.", "Mastoid process.", "Extends and laterally flexes head; rotates it ipsilaterally.", "Posterior rami of spinal nerves.", "Erector-spinae component acting on the head."],
+  ["Longus_capitis_muscle", "Longus Capitis", "Anterior tubercles of transverse processes C3-C6.", "Basilar occipital bone.", "Flexes head and upper cervical spine.", "Anterior rami of C1-C3.", "Deep prevertebral neck stabilizer."],
+  ["Longus_colli_muscle", "Longus Colli", "Bodies of upper thoracic and lower cervical vertebrae and C3-C5 transverse processes.", "Bodies C2-C4 and anterior tubercles C5-C6.", "Flexes cervical spine and assists slight contralateral rotation.", "Anterior rami C2-C6.", "Deep prevertebral muscle involved in cervical stability."],
+  ["Medial_pterygoid_muscle", "Medial Pterygoid", "Medial lateral-pterygoid plate and adjacent maxilla and palatine bone.", "Medial mandibular angle and ramus.", "Elevates and protrudes mandible; assists contralateral excursion.", "Nerve to medial pterygoid from mandibular nerve (CN V3).", "Forms a muscular sling with masseter around mandibular angle."],
+  ["Medial_rectus_muscle", "Medial Rectus (Eye)", "Common tendinous ring.", "Medial eyeball anterior to equator.", "Adducts the eye.", "Oculomotor nerve (CN III), inferior division.", "Assessed during horizontal gaze testing."],
+  ["Mentalis_muscle", "Mentalis", "Incisive fossa of mandible.", "Skin of chin.", "Elevates and protrudes lower lip and wrinkles chin.", "Marginal mandibular branch of facial nerve (CN VII).", "Contributes to lower-lip movement and chin dimpling."],
+  ["Mylohyoid_muscle", "Mylohyoid", "Mylohyoid line of mandible.", "Median raphe and body of hyoid.", "Elevates floor of mouth and hyoid during swallowing; can depress mandible.", "Nerve to mylohyoid from inferior alveolar nerve (CN V3).", "Forms the muscular floor of the oral cavity."],
+  ["Obliquus_inferior_capitis_muscle", "Obliquus Capitis Inferior", "Spinous process of axis (C2).", "Transverse process of atlas (C1).", "Rotates atlas and head ipsilaterally.", "Posterior ramus C1 (suboccipital nerve).", "Suboccipital muscle for fine head rotation."],
+  ["Obliquus_superior_capitis_muscle", "Obliquus Capitis Superior", "Transverse process of atlas (C1).", "Occipital bone between nuchal lines.", "Extends and laterally flexes head.", "Posterior ramus C1 (suboccipital nerve).", "Controls movement at the atlanto-occipital joint."],
+  ["Obturator_externus_muscle", "Obturator Externus", "External obturator membrane and surrounding pubic and ischial rami.", "Trochanteric fossa of femur.", "Laterally rotates extended thigh and stabilizes femoral head.", "Obturator nerve (L3-L4).", "Deep external rotator passing posterior to hip joint."],
+  ["Obturator_internus_muscle", "Obturator Internus", "Pelvic surface of obturator membrane and surrounding bones.", "Medial greater trochanter via tendon through lesser sciatic foramen.", "Laterally rotates extended thigh; abducts flexed thigh and stabilizes hip.", "Nerve to obturator internus (L5-S2).", "Tendon is joined by the gemelli at the posterior hip."],
+  ["Occipitalis_muscle", "Occipitalis", "Lateral superior nuchal line and mastoid region.", "Epicranial aponeurosis.", "Retracts scalp and stabilizes epicranial aponeurosis.", "Posterior auricular branch of facial nerve (CN VII).", "Works with frontalis to move the scalp."],
+  ["Omohyoid_muscle", "Omohyoid", "Superior scapular border near suprascapular notch.", "Body of hyoid via intermediate tendon.", "Depresses and steadies hyoid after swallowing.", "Ansa cervicalis (C1-C3).", "Intermediate tendon is held by a fascial sling in the neck."],
+  ["Orbicularis_oris_muscle", "Orbicularis Oris", "Fibers surrounding mouth, blending with adjacent facial muscles.", "Skin and mucosa of lips.", "Closes, compresses, and protrudes lips.", "Facial nerve (CN VII), buccal and marginal mandibular branches.", "Important for lip seal, speech, and oral continence."],
+  ["Pectineus_muscle", "Pectineus", "Pecten pubis and superior pubic ramus.", "Pectineal line of femur.", "Adducts and flexes thigh; assists medial rotation.", "Femoral nerve (L2-L3); variable obturator contribution.", "Forms part of the floor of the femoral triangle."],
+  ["Pectoralis_minor_muscle", "Pectoralis Minor", "Ribs 3-5 near costal cartilages.", "Coracoid process of scapula.", "Draws and stabilizes scapula anteriorly and inferiorly; assists forced inspiration.", "Medial pectoral nerve (C8-T1).", "Landmark deep to pectoralis major and overlying axillary structures."],
+  ["Piriformis_muscle", "Piriformis", "Anterior sacrum and sacrotuberous ligament.", "Superior border of greater trochanter.", "Laterally rotates extended thigh; abducts flexed thigh and stabilizes hip.", "Nerve to piriformis (S1-S2).", "Sciatic nerve usually passes inferior to it; course varies."],
+  ["Plantaris_muscle", "Plantaris", "Lateral supracondylar line of femur and oblique popliteal ligament.", "Calcaneus, often medial to calcaneal tendon.", "Weakly assists knee flexion and ankle plantarflexion.", "Tibial nerve (S1-S2).", "May be absent; its tendon is sometimes used as a graft."],
+  ["Platysma_muscle", "Platysma", "Superficial fascia over upper pectoral and deltoid regions.", "Inferior mandible and skin of lower face.", "Tenses neck skin and depresses mandible and lower lip.", "Cervical branch of facial nerve (CN VII).", "Superficial muscle encountered in anterior neck approaches."],
+  ["Pronator_quadratus_muscle", "Pronator Quadratus", "Distal anterior ulna.", "Distal anterior radius.", "Pronates forearm and stabilizes distal radioulnar joint.", "Anterior interosseous nerve (C8-T1).", "Primary pronator when the elbow is flexed."],
+  ["Pubococcygeus_muscle", "Pubococcygeus", "Body of pubis and anterior tendinous arch of levator ani.", "Anococcygeal body, coccyx, and pelvic viscera.", "Supports pelvic organs and contributes to continence and pelvic-floor elevation.", "Nerve to levator ani (S3-S4); variable pudendal contribution.", "Major component of levator ani."],
+  ["Pyramidalis_muscle", "Pyramidalis", "Pubic crest and pubic symphysis.", "Linea alba.", "Tenses linea alba.", "Subcostal nerve (T12).", "Small muscle that may be absent."],
+  ["Quadratus_femoris_muscle", "Quadratus Femoris", "Lateral ischial tuberosity.", "Quadrate tubercle and adjacent intertrochanteric crest.", "Laterally rotates and assists adduction of thigh; stabilizes hip.", "Nerve to quadratus femoris (L4-S1).", "Short external rotator inferior to the gemelli."],
+  ["Quadratus_lumborum_muscle", "Quadratus Lumborum", "Iliolumbar ligament and iliac crest.", "Rib 12 and transverse processes L1-L4.", "Laterally flexes trunk, fixes rib 12, and assists lumbar extension.", "Anterior rami T12-L4.", "Forms part of the posterior abdominal wall."],
+  ["Quadratus_plantae_muscle", "Quadratus Plantae", "Medial and lateral calcaneal surfaces.", "Tendon of flexor digitorum longus.", "Assists toe flexion and redirects the long flexor's pull.", "Lateral plantar nerve (S2-S3).", "Modifies the line of pull of flexor digitorum longus."],
+  ["Rectus_femoris_muscle", "Rectus Femoris", "Anterior inferior iliac spine and ilium superior to acetabulum.", "Patella and tibial tuberosity via quadriceps tendon and patellar ligament.", "Extends knee and flexes hip.", "Femoral nerve (L2-L4).", "Crosses both hip and knee and is commonly strained during sprinting."],
+  ["Risorius_muscle", "Risorius", "Parotid and masseteric fascia.", "Modiolus at angle of mouth.", "Retracts angle of mouth laterally.", "Facial nerve (CN VII), buccal branches.", "Contributes to smiling and facial expression."],
+  ["Rotatores_muscles", "Rotatores", "Transverse processes of thoracic vertebrae.", "Lamina and spinous process one or two levels above.", "Assist contralateral rotation and stabilize adjacent vertebrae.", "Posterior rami of spinal nerves.", "Short segmental muscles of the transversospinalis group."],
+  ["Scalenus_anterior_muscle", "Scalenus Anterior", "Anterior tubercles of transverse processes C3-C6.", "Scalene tubercle and superior first rib.", "Flexes and laterally flexes neck; elevates rib 1 during forced inspiration.", "Anterior rami C4-C6.", "Subclavian artery and brachial plexus pass posterior to it."],
+  ["Scalenus_medius_muscle", "Scalenus Medius", "Posterior tubercles of transverse processes C2-C7.", "Superior first rib posterior to subclavian groove.", "Laterally flexes neck and elevates rib 1 during forced inspiration.", "Anterior rami C3-C8.", "Brachial plexus and subclavian artery pass between anterior and middle scalenes."],
+  ["Scalenus_posterior_muscle", "Scalenus Posterior", "Posterior tubercles of transverse processes C4-C6.", "External surface of rib 2.", "Laterally flexes neck and may elevate rib 2.", "Anterior rami C6-C8.", "Variable accessory muscle of inspiration."],
+  ["Semispinalis_colli_muscle", "Semispinalis Cervicis", "Transverse processes of upper thoracic vertebrae.", "Spinous processes C2-C5.", "Extends cervical spine and rotates it contralaterally.", "Posterior rami of spinal nerves.", "Deep transversospinalis muscle."],
+  ["Semispinalis_thoracis_muscle", "Semispinalis Thoracis", "Transverse processes of lower thoracic vertebrae.", "Spinous processes of upper thoracic and lower cervical vertebrae.", "Extends spine and rotates it contralaterally.", "Posterior rami of spinal nerves.", "Contributes to posture and segmental control."],
+  ["Serratus_posterior_inferior_muscle", "Serratus Posterior Inferior", "Spinous processes T11-L2 and thoracolumbar fascia.", "Inferior borders of ribs 9-12.", "Assists movement and stabilization of lower ribs.", "Anterior rami T9-T12.", "Posterior thoracic-wall muscle with modest respiratory action."],
+  ["Serratus_posterior_superior_muscle", "Serratus Posterior Superior", "Nuchal ligament and spinous processes C7-T3.", "Superior borders of ribs 2-5.", "Assists elevation and stabilization of upper ribs.", "Anterior rami T2-T5.", "Overlies deep back muscles."],
+  ["Spinalis_thoracis_muscle", "Spinalis Thoracis", "Spinous processes of lower thoracic and upper lumbar vertebrae.", "Spinous processes of upper thoracic vertebrae.", "Extends thoracic spine and maintains posture.", "Posterior rami of spinal nerves.", "Medial column of erector spinae."],
+  ["Spinalis_colli_muscle", "Spinalis Cervicis", "Spinous processes of lower cervical and upper thoracic vertebrae.", "Spinous processes of upper cervical vertebrae.", "Extends cervical spine.", "Posterior rami of spinal nerves.", "Variably present medial erector-spinae component."],
+  ["Spinalis_capitis_muscle", "Spinalis Capitis", "Lower cervical and upper thoracic spinous processes.", "Occipital bone between nuchal lines.", "Extends head.", "Posterior rami of spinal nerves.", "May blend with semispinalis capitis."],
+  ["Splenius_capitis_muscle", "Splenius Capitis", "Lower nuchal ligament and spinous processes C7-T3/T4.", "Mastoid process and lateral superior nuchal line.", "Extends head and neck bilaterally; rotates them ipsilaterally.", "Posterior rami of middle cervical spinal nerves.", "Superficial intrinsic muscle of the neck."],
+  ["Splenius_colli_muscle", "Splenius Cervicis", "Spinous processes T3-T6.", "Posterior tubercles of transverse processes C1-C3/C4.", "Extends neck bilaterally; rotates and laterally flexes it ipsilaterally.", "Posterior rami of lower cervical spinal nerves.", "Works with splenius capitis."],
+  ["Sternohyoid_muscle", "Sternohyoid", "Posterior manubrium and medial clavicle.", "Body of hyoid.", "Depresses hyoid after swallowing.", "Ansa cervicalis (C1-C3).", "Superficial infrahyoid muscle."],
+  ["Sternothyroid_muscle", "Sternothyroid", "Posterior manubrium and first costal cartilage.", "Oblique line of thyroid cartilage.", "Depresses larynx after swallowing.", "Ansa cervicalis (C2-C3).", "Lies deep to sternohyoid in the anterior neck."],
+  ["Stylohyoid_muscle", "Stylohyoid", "Styloid process of temporal bone.", "Body of hyoid near greater horn.", "Elevates and retracts hyoid during swallowing.", "Facial nerve (CN VII).", "Splits around the intermediate tendon of digastric."],
+  ["Stylopharyngeus_muscle", "Stylopharyngeus", "Styloid process of temporal bone.", "Pharyngeal wall and posterior thyroid cartilage.", "Elevates and widens pharynx and larynx during swallowing and speech.", "Glossopharyngeal nerve (CN IX).", "Only pharyngeal muscle supplied by CN IX."],
+  ["Subclavius_muscle", "Subclavius", "First rib and costal cartilage junction.", "Inferior surface of middle clavicle.", "Anchors and depresses clavicle.", "Nerve to subclavius (C5-C6).", "Lies between clavicle and first rib."],
+  ["Superior_gemellus_muscle", "Superior Gemellus", "Ischial spine.", "Joins obturator internus tendon to medial greater trochanter.", "Laterally rotates extended thigh; abducts flexed thigh and stabilizes hip.", "Nerve to obturator internus (L5-S2).", "Reinforces posterior hip with obturator internus."],
+  ["Superior_oblique_muscle", "Superior Oblique (Eye)", "Body of sphenoid above and medial to optic canal.", "Passes through trochlea to superolateral eyeball.", "Depresses, abducts, and intorts eye, especially when adducted.", "Trochlear nerve (CN IV).", "Trochlear palsy can cause vertical diplopia."],
+  ["Superior_rectus_muscle", "Superior Rectus (Eye)", "Common tendinous ring.", "Superior eyeball anterior to equator.", "Elevates eye; assists adduction and intorsion.", "Oculomotor nerve (CN III), superior division.", "Contributes to elevation when the eye is abducted."],
+  ["Temporalis_muscle", "Temporalis", "Temporal fossa and deep temporal fascia.", "Coronoid process and anterior mandibular ramus.", "Elevates mandible; posterior fibers retract it.", "Deep temporal nerves from mandibular nerve (CN V3).", "Major muscle of mastication, palpable during clenching."],
+  ["Temporoparietalis_muscle", "Temporoparietalis", "Temporal fascia and epicranial aponeurosis.", "Auricular region and epicranial aponeurosis.", "Tenses scalp and may move auricle.", "Temporal branch of facial nerve (CN VII).", "Thin and variably developed."],
+  ["Thyrohyoid_muscle", "Thyrohyoid", "Oblique line of thyroid cartilage.", "Inferior hyoid body and greater horn.", "Depresses hyoid or elevates larynx when hyoid is fixed.", "C1 fibers via hypoglossal nerve (CN XII).", "Infrahyoid muscle not supplied by ansa cervicalis."],
+  ["Transversus_abdominis_muscle", "Transversus Abdominis", "Costal cartilages 7-12, thoracolumbar fascia, iliac crest, and inguinal ligament.", "Linea alba, pubic crest, and pecten pubis via conjoint tendon.", "Compresses and supports abdominal contents; assists forced expiration.", "T7-T12, iliohypogastric, and ilioinguinal nerves.", "Contributes to abdominal wall and conjoint tendon."],
+  ["Transversus_thoracis_muscle", "Transversus Thoracis", "Posterior sternum and xiphoid.", "Internal surfaces of costal cartilages 2-6.", "Weakly depresses costal cartilages and stabilizes anterior thoracic wall.", "Intercostal nerves (T2-T6).", "Lies on internal surface of anterior thoracic wall."],
+  ["Zygomaticus_major_muscle", "Zygomaticus Major", "Lateral zygomatic bone.", "Modiolus at angle of mouth.", "Elevates and draws mouth angle laterally.", "Facial nerve (CN VII), zygomatic and buccal branches.", "Principal muscle used in smiling."],
+  ["Zygomaticus_minor_muscle", "Zygomaticus Minor", "Zygomatic bone medial to zygomaticus major.", "Upper lip.", "Elevates upper lip.", "Facial nerve (CN VII), zygomatic and buccal branches.", "Contributes to upper-lip movement."]
+]) {
+  addMuscleRecord(key, name, origin, insertion, action, innervation, clinicalRelevance);
+}
+
+addBoneRecord(
+  "hyoid_bone",
+  "Hyoid Bone",
+  "U-shaped bone in the anterior neck, suspended between the mandible and larynx without articulating directly with another bone.",
+  "Supports the tongue and anchors suprahyoid and infrahyoid muscles involved in swallowing and speech.",
+  "A surface landmark; fractures are uncommon and usually associated with significant neck trauma."
+);
+
+for (const [key, name, origin, insertion, action, innervation, clinicalRelevance] of [
+  ["Digastric_muscle", "Digastric", "Anterior belly: digastric fossa of mandible. Posterior belly: mastoid notch of temporal bone.", "Intermediate tendon attached to the hyoid by a fibrous sling.", "Elevates hyoid during swallowing; when hyoid is fixed, depresses mandible.", "Anterior belly: nerve to mylohyoid (CN V3). Posterior belly: facial nerve (CN VII).", "The two bellies have different embryologic and nerve supplies."],
+  ["Oblique_arytenoid_muscle", "Oblique Arytenoid", "Muscular process of one arytenoid cartilage.", "Apex of the opposite arytenoid, blending with aryepiglottic fibers.", "Approximates arytenoid cartilages and narrows the laryngeal inlet.", "Recurrent laryngeal nerve (CN X).", "Part of the posterior intrinsic laryngeal muscle group."],
+  ["Thyro_arytenoid_muscle", "Thyroarytenoid", "Inner surface of thyroid cartilage near the angle.", "Anterolateral arytenoid cartilage and vocal ligament.", "Relaxes and shortens vocal folds; assists glottic closure.", "Recurrent laryngeal nerve (CN X).", "Its medial fibers form the vocalis, which fine-tunes vocal-fold tension."],
+  ["Cricothyroid_muscle", "Cricothyroid", "Anterolateral arch of cricoid cartilage.", "Inferior margin and inferior horn of thyroid cartilage.", "Tenses and lengthens vocal folds by tilting thyroid cartilage forward.", "External branch of superior laryngeal nerve (CN X).", "It is the intrinsic laryngeal muscle not supplied by the recurrent laryngeal nerve."],
+  ["Transverse_arytenoid_muscle", "Transverse Arytenoid (Interarytenoid)", "Posterior surface of one arytenoid cartilage.", "Posterior surface of opposite arytenoid cartilage.", "Adducts arytenoid cartilages and closes the posterior rima glottidis.", "Recurrent laryngeal nerve (CN X).", "Supports closure of the posterior glottis during phonation and airway protection."],
+  ["Rectus_anterior_capitis_muscle", "Rectus Capitis Anterior", "Anterior atlas lateral mass and transverse process (C1).", "Basilar occipital bone.", "Flexes and stabilizes the head at the atlanto-occipital joint.", "Anterior rami C1-C2.", "Deep stabilizer of the craniovertebral junction."],
+  ["Rectus_lateralis_capitis_muscle", "Rectus Capitis Lateralis", "Superior surface of transverse process C1.", "Jugular process of occipital bone.", "Laterally flexes and stabilizes the head.", "Anterior rami C1-C2.", "Short stabilizer of the atlanto-occipital joint."],
+  ["Rectus_posterior_major_capitis_muscle", "Rectus Capitis Posterior Major", "Spinous process of axis (C2).", "Lateral inferior nuchal line of occipital bone.", "Extends and rotates head ipsilaterally.", "Posterior ramus C1 (suboccipital nerve).", "Suboccipital muscle involved in fine head movement."],
+  ["Rectus_posterior_minor_capitis_muscle", "Rectus Capitis Posterior Minor", "Posterior tubercle of atlas (C1).", "Medial inferior nuchal line of occipital bone.", "Extends and stabilizes head.", "Posterior ramus C1 (suboccipital nerve).", "Lies deep in the suboccipital region."],
+  ["Lateral_pterygoid_muscle", "Lateral Pterygoid", "Superior head: infratemporal surface of greater sphenoid wing. Inferior head: lateral surface of lateral pterygoid plate.", "Pterygoid fovea of mandible and articular disc/capsule of temporomandibular joint.", "Protracts and depresses mandible; unilateral action moves jaw to the opposite side.", "Nerve to lateral pterygoid from mandibular nerve (CN V3).", "Coordinates jaw opening and movement at the temporomandibular joint."],
+  ["Posterior_crico_arytenoid_muscle", "Posterior Cricoarytenoid", "Posterior surface of cricoid lamina.", "Muscular process of arytenoid cartilage.", "Abducts vocal folds and opens the rima glottidis; the only intrinsic laryngeal muscle that abducts the vocal folds.", "Recurrent laryngeal nerve (CN X).", "Bilateral weakness can compromise opening of the glottis."],
+  ["Palatopharyngeus_muscle", "Palatopharyngeus", "Palatine aponeurosis and posterior hard palate.", "Pharyngeal wall and posterior thyroid cartilage.", "Elevates pharynx and larynx and assists closure of the nasopharynx during swallowing.", "Vagus nerve (CN X) via pharyngeal plexus.", "Forms the palatopharyngeal arch."],
+  ["Levator_nasolabialis_muscle", "Levator Nasolabialis", "Frontal and nasal bones.", "Upper lip and lateral nasal cartilage.", "Elevates upper lip and dilates the nostril.", "Facial nerve (CN VII).", "This model uses a regional muscle name that is variably used in human references."],
+  ["Nasalis_muscle", "Nasalis", "Maxilla lateral to the nose.", "Nasal aponeurosis and alar cartilage.", "Transverse fibers compress the nasal aperture; alar fibers dilate it.", "Buccal branches of facial nerve (CN VII).", "Contributes to nostril movement during expression and breathing."],
+  ["Procerus_muscle", "Procerus", "Nasal bone and upper lateral nasal cartilage.", "Skin between the eyebrows.", "Pulls medial eyebrow downward and wrinkles the bridge of the nose.", "Facial nerve (CN VII).", "Contributes to facial expression at the glabella."],
+  ["Orbicularis_oculi_muscle", "Orbicularis Oculi", "Medial orbital margin, medial palpebral ligament, and lacrimal bone.", "Skin around the orbit and eyelids.", "Closes eyelids gently for blinking and forcefully for squinting.", "Temporal and zygomatic branches of facial nerve (CN VII).", "Facial nerve weakness can impair eyelid closure and corneal protection."],
+  ["Interspinales_colli_muscles", "Interspinales of Neck", "Spinous processes of adjacent cervical vertebrae.", "Adjacent cervical spinous processes.", "Assist cervical extension and stabilize adjacent vertebrae.", "Posterior rami of cervical spinal nerves.", "Small paired segmental muscles."],
+  ["Interspinales_lumborum_muscles", "Interspinales of Lumbar Region", "Spinous processes of adjacent lumbar vertebrae.", "Adjacent lumbar spinous processes.", "Assist lumbar extension and segmental stabilization.", "Posterior rami of lumbar spinal nerves.", "Contribute to short-range control of lumbar movement."],
+  ["Interspinales_thoracis_muscles", "Interspinales of Thoracic Region", "Spinous processes of adjacent thoracic vertebrae.", "Adjacent thoracic spinous processes.", "Assist thoracic extension and stabilize adjacent vertebrae.", "Posterior rami of thoracic spinal nerves.", "Small muscles that may be variably developed."],
+  ["Multifidus_colli_muscle", "Multifidus of Neck", "Articular processes of lower cervical vertebrae.", "Spinous processes two to four levels superior.", "Stabilizes vertebrae and assists extension and contralateral rotation.", "Posterior rami of spinal nerves.", "Contributes to segmental cervical stability."],
+  ["Multifidus_lumborum_muscle", "Multifidus of Lumbar Region", "Posterior sacrum, posterior superior iliac spine, mammillary and lumbar articular processes.", "Spinous processes two to four levels superior.", "Stabilizes lumbar vertebrae and assists extension and contralateral rotation.", "Posterior rami of spinal nerves.", "Important segmental stabilizer of the lumbar spine."],
+  ["Multifidus_thoracis_muscle", "Multifidus of Thoracic Region", "Transverse processes of thoracic vertebrae.", "Spinous processes two to four levels superior.", "Stabilizes vertebrae and assists extension and contralateral rotation.", "Posterior rami of spinal nerves.", "Deep stabilizer of the vertebral column."],
+  ["Rotatores_muscles", "Rotatores", "Transverse processes of thoracic vertebrae.", "Lamina and spinous process one or two levels superior.", "Assist contralateral rotation and stabilize adjacent vertebrae.", "Posterior rami of spinal nerves.", "Short segmental muscles of the transversospinalis group."],
+  ["Lateral_intertransversarii_lumborum_muscles", "Lateral Intertransversarii of Lumbar Region", "Transverse processes of adjacent lumbar vertebrae.", "Adjacent transverse processes.", "Laterally flex and stabilize the lumbar spine.", "Anterior and posterior rami of lumbar spinal nerves, varying by part.", "Dorsal and ventral portions are described separately in some anatomical classifications."],
+  ["Opponens_digiti_minimi_muscle_of_hand", "Opponens Digiti Minimi of Hand", "Hook of hamate and flexor retinaculum.", "Medial border of fifth metacarpal.", "Draws fifth metacarpal anteriorly and rotates it for opposition.", "Deep branch of ulnar nerve (C8-T1).", "Contributes to cupping the palm and power grip."],
+  ["Opponens_digiti_minimi_muscle_of_foot", "Opponens Digiti Minimi of Foot", "Long plantar ligament and base of fifth metatarsal; variably present.", "Lateral border of fifth metatarsal.", "When present, assists movement and stabilization of the fifth metatarsal.", "Lateral plantar nerve (S2-S3).", "Variable muscle; absent or fused with adjacent muscles in many people."],
+  ["Flexor_hallucis_brevis_muscle", "Flexor Hallucis Brevis", "Plantar cuboid and lateral cuneiform, with tendon of tibialis posterior.", "Both sides of base of proximal phalanx of great toe through sesamoid bones.", "Flexes the great toe at the metatarsophalangeal joint.", "Medial plantar nerve (S2-S3).", "Sesamoids within its tendon improve leverage and protect the first metatarsophalangeal joint."],
+  ["Lumbrical_muscles_of_foot", "Lumbricals of Foot", "Tendons of flexor digitorum longus.", "Medial extensor expansions of toes 2-5.", "Flex metatarsophalangeal joints and extend interphalangeal joints of toes 2-5.", "First: medial plantar nerve; remaining: lateral plantar nerve.", "Coordinate toe posture during gait."],
+  ["Lumbrical_muscles_of_hand", "Lumbricals of Hand", "Tendons of flexor digitorum profundus.", "Radial extensor expansions of digits 2-5.", "Flex metacarpophalangeal joints and extend interphalangeal joints.", "First and second: median nerve; third and fourth: ulnar nerve.", "Nerve injury can disrupt the intrinsic-plus hand posture."],
+  ["Plantar_interossei_muscles", "Plantar Interossei of Foot", "Medial surfaces of metatarsals 3-5.", "Medial bases of proximal phalanges and extensor expansions of toes 3-5.", "Adduct toes 3-5 toward the second toe and assist MTP flexion.", "Lateral plantar nerve (S2-S3).", "Help stabilize toes during stance and gait."],
+  ["Palmar_interossei_muscles", "Palmar Interossei of Hand", "Palmar surfaces of metacarpals 2, 4, and 5.", "Bases of proximal phalanges and extensor expansions of digits 2, 4, and 5.", "Adduct digits toward the third digit and assist MCP flexion with IP extension.", "Deep branch of ulnar nerve (C8-T1).", "The mnemonic PAD describes palmar interossei adducting the fingers."],
+  ["Pubo_analis_muscle", "Pubo-analis", "Pubis and adjacent levator ani fibers.", "Anal canal and external anal sphincter region.", "Supports the anorectal junction and contributes to pelvic-floor continence.", "Nerve to levator ani (S3-S4) and pudendal branches, with variation.", "Terminology varies; it is classified within the levator ani complex."],
+  ["Levatores_breves_costarum_muscles", "Levatores Costarum Breves", "Transverse processes C7-T11.", "Rib immediately inferior to origin, between tubercle and angle.", "Elevate ribs and assist lateral flexion of thoracic spine.", "Posterior rami of spinal nerves.", "Small accessory muscles of rib movement."],
+  ["Levatores_longi_costarum_muscles", "Levatores Costarum Longi", "Transverse processes T7-T11.", "Second rib inferior to origin, between tubercle and angle.", "Elevate ribs and assist lateral flexion of thoracic spine.", "Posterior rami of spinal nerves.", "Longer slips of the levatores costarum group."]
+]) {
+  addMuscleRecord(key, name, origin, insertion, action, innervation, clinicalRelevance);
+}
 
 const digitNames = ["first", "second", "third", "fourth", "fifth"];
 const digitLabels = ["thumb / great toe", "index finger / second toe", "middle finger / third toe", "ring finger / fourth toe", "little finger / fifth toe"];
