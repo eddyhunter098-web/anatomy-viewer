@@ -589,8 +589,8 @@ async function loadLeaderboard() {
     const localStudents = aggregateLocalLeaderboard(readLocalLeaderboard());
     renderLeaderboardRows(localStudents);
     leaderboardStatusEl.textContent = localStudents.length
-      ? 'Database leaderboard is unavailable. Showing scores saved on this device.'
-      : 'Database leaderboard is unavailable and no device scores exist yet.';
+      ? 'Device leaderboard - scores are saved on this browser.'
+      : 'No scores yet on this device. Complete a flashcard round to claim the first spot!';
     return;
   }
 

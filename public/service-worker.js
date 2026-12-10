@@ -1,5 +1,5 @@
-const SHELL_CACHE = 'anatomy-viewer-shell-v3';
-const RUNTIME_CACHE = 'anatomy-viewer-runtime-v3';
+const SHELL_CACHE = 'anatomy-viewer-shell-v4';
+const RUNTIME_CACHE = 'anatomy-viewer-runtime-v4';
 const SHELL_FILES = [
   './',
   './index.html',
