@@ -250,6 +250,8 @@ const chatReplyPreviewText = document.getElementById('chat-reply-preview-text');
 const chatReplyCancel = document.getElementById('chat-reply-cancel');
 const CHAT_ROOM = 'Anatomy Study Room';
 const CHAT_STORAGE_KEY = 'anatomy-chat-local-v1';
+const CHAT_BASE_MESSAGE_COLUMNS = 'id,sender,message,student_id,created_at,room';
+const CHAT_REPLY_MESSAGE_COLUMNS = `${CHAT_BASE_MESSAGE_COLUMNS},reply_to_id,reply_to_sender,reply_to_message`;
 const seenChatMessageIds = new Set();
 let activeReply = null;
 let studentId = localStorage.getItem('anatomy-chat-student-id');
@@ -563,6 +565,9 @@ function setReplyTarget(message) {
   chatReplyPreviewText.textContent = activeReply.message;
   chatReplyPreview.classList.add('visible');
   chatInput.placeholder = `Reply to ${activeReply.sender}...`;
+  if (sharedChatReady && !sharedChatRepliesReady) {
+    chatStatus.textContent = 'Apply Supabase setup.sql to enable shared replies.';
+  }
   chatInput.focus();
 }
 
@@ -689,6 +694,7 @@ const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 let supabase = null;
 let sharedChatReady = false;
+let sharedChatRepliesReady = false;
 
 async function initializeChat() {
   renderLocalChat();
@@ -701,12 +707,24 @@ async function initializeChat() {
   supabase = createClient(supabaseUrl, supabaseKey);
   chatStatus.textContent = 'Connecting...';
 
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from('chat_messages')
-    .select('id,sender,message,student_id,created_at,room,reply_to_id,reply_to_sender,reply_to_message')
+    .select(CHAT_REPLY_MESSAGE_COLUMNS)
     .eq('room', CHAT_ROOM)
     .order('created_at', { ascending: true })
     .limit(100);
+
+  if (error?.code === '42703') {
+    sharedChatRepliesReady = false;
+    ({ data, error } = await supabase
+      .from('chat_messages')
+      .select(CHAT_BASE_MESSAGE_COLUMNS)
+      .eq('room', CHAT_ROOM)
+      .order('created_at', { ascending: true })
+      .limit(100));
+  } else if (!error) {
+    sharedChatRepliesReady = true;
+  }
 
   if (error) {
     console.error('Unable to load shared chat.', error);
@@ -718,7 +736,9 @@ async function initializeChat() {
   seenChatMessageIds.clear();
   (data || []).forEach(appendChatMessage);
   sharedChatReady = true;
-  chatStatus.textContent = 'Connected - Anatomy Study Room';
+  chatStatus.textContent = sharedChatRepliesReady
+    ? 'Connected - Anatomy Study Room'
+    : 'Connected - apply setup.sql to enable replies';
 
   supabase
     .channel('anatomy-study-room')
@@ -742,6 +762,10 @@ chatForm.addEventListener('submit', async (event) => {
     chatNameInput.focus();
     return;
   }
+  if (activeReply && sharedChatReady && !sharedChatRepliesReady) {
+    chatStatus.textContent = 'Apply Supabase setup.sql before sending shared replies.';
+    return;
+  }
   localStorage.setItem('anatomy-chat-name', sender);
   const message = {
     room: CHAT_ROOM,
@@ -759,18 +783,23 @@ chatForm.addEventListener('submit', async (event) => {
 
   if (sharedChatReady && supabase) {
     chatStatus.textContent = 'Sending...';
-    const { data, error } = await supabase
-      .from('chat_messages')
-      .insert({
-        room: CHAT_ROOM,
-        sender,
-        message: text,
-        student_id: studentId,
+    const insertMessage = {
+      room: CHAT_ROOM,
+      sender,
+      message: text,
+      student_id: studentId
+    };
+    if (sharedChatRepliesReady) {
+      Object.assign(insertMessage, {
         reply_to_id: message.reply_to_id,
         reply_to_sender: message.reply_to_sender,
         reply_to_message: message.reply_to_message
-      })
-      .select('id,sender,message,student_id,created_at,room,reply_to_id,reply_to_sender,reply_to_message')
+      });
+    }
+    const { data, error } = await supabase
+      .from('chat_messages')
+      .insert(insertMessage)
+      .select(sharedChatRepliesReady ? CHAT_REPLY_MESSAGE_COLUMNS : CHAT_BASE_MESSAGE_COLUMNS)
       .single();
 
     if (error) {
@@ -779,7 +808,9 @@ chatForm.addEventListener('submit', async (event) => {
       chatStatus.textContent = 'Shared send failed - saved locally';
     } else {
       appendChatMessage(data);
-      chatStatus.textContent = 'Connected - Anatomy Study Room';
+      chatStatus.textContent = sharedChatRepliesReady
+        ? 'Connected - Anatomy Study Room'
+        : 'Connected - apply setup.sql to enable replies';
       return;
     }
   }
