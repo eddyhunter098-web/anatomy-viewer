@@ -117,93 +117,6 @@ function getAnatomicalColor(meshName, systemName) {
   return fallback[systemName] || 0xe2e8f0;
 }
 
-function createTissueModel() {
-  const model = new THREE.Group();
-  model.name = 'Tissue & Fascia';
-
-  const tissueLayers = [
-    { name: 'Epidermis', color: 0xd9a36f, scale: 1.02, opacity: 0.78 },
-    { name: 'Dermis', color: 0xc98b78, scale: 0.98, opacity: 0.76 },
-    { name: 'Hypodermis', color: 0xe4c66a, scale: 0.94, opacity: 0.72 },
-    { name: 'Deep_fascia', color: 0xdde3d7, scale: 0.89, opacity: 0.58 }
-  ];
-
-  const addEllipsoid = (layer, partName, position, scale) => {
-    const geometry = new THREE.SphereGeometry(1, 24, 16);
-    const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
-      color: layer.color,
-      roughness: 0.72,
-      metalness: 0.01,
-      transparent: true,
-      opacity: layer.opacity,
-      side: THREE.DoubleSide,
-      depthWrite: layer.name === 'Epidermis'
-    }));
-    mesh.name = layer.name;
-    mesh.position.set(...position);
-    mesh.scale.set(
-      scale[0] * layer.scale,
-      scale[1] * layer.scale,
-      scale[2] * layer.scale
-    );
-    mesh.userData.originalColor = layer.color;
-    mesh.userData.system = 'tissue';
-    mesh.userData.peeled = false;
-    mesh.userData.tissuePart = partName;
-    mesh.geometry.computeBoundingBox();
-    mesh.geometry.computeBoundingSphere();
-    registerAnatomyNode(mesh.name);
-    interactableMeshes.push(mesh);
-    model.add(mesh);
-  };
-
-  const addCapsule = (layer, partName, position, radius, length, rotationZ = 0) => {
-    const geometry = new THREE.CapsuleGeometry(radius, length, 8, 16);
-    const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
-      color: layer.color,
-      roughness: 0.72,
-      metalness: 0.01,
-      transparent: true,
-      opacity: layer.opacity,
-      side: THREE.DoubleSide,
-      depthWrite: layer.name === 'Epidermis'
-    }));
-    mesh.name = layer.name;
-    mesh.position.set(...position);
-    mesh.rotation.z = rotationZ;
-    mesh.scale.setScalar(layer.scale);
-    mesh.userData.originalColor = layer.color;
-    mesh.userData.system = 'tissue';
-    mesh.userData.peeled = false;
-    mesh.userData.tissuePart = partName;
-    mesh.geometry.computeBoundingBox();
-    mesh.geometry.computeBoundingSphere();
-    registerAnatomyNode(mesh.name);
-    interactableMeshes.push(mesh);
-    model.add(mesh);
-  };
-
-  tissueLayers.forEach((layer) => {
-    addEllipsoid(layer, 'Head', [0, 1.48, 0], [0.16, 0.21, 0.16]);
-    addEllipsoid(layer, 'Neck', [0, 1.25, 0], [0.09, 0.15, 0.09]);
-    addEllipsoid(layer, 'Torso', [0, 0.91, 0], [0.34, 0.48, 0.18]);
-    addEllipsoid(layer, 'Pelvis', [0, 0.48, 0], [0.31, 0.25, 0.19]);
-    addCapsule(layer, 'Left upper arm', [-0.43, 0.98, 0], 0.075, 0.28, -0.18);
-    addCapsule(layer, 'Right upper arm', [0.43, 0.98, 0], 0.075, 0.28, 0.18);
-    addCapsule(layer, 'Left forearm', [-0.52, 0.56, 0], 0.065, 0.30, -0.12);
-    addCapsule(layer, 'Right forearm', [0.52, 0.56, 0], 0.065, 0.30, 0.12);
-    addCapsule(layer, 'Left thigh', [-0.20, 0.08, 0], 0.105, 0.38);
-    addCapsule(layer, 'Right thigh', [0.20, 0.08, 0], 0.105, 0.38);
-    addCapsule(layer, 'Left lower leg', [-0.21, -0.43, 0], 0.075, 0.42);
-    addCapsule(layer, 'Right lower leg', [0.21, -0.43, 0], 0.075, 0.42);
-    addEllipsoid(layer, 'Feet', [-0.21, -0.72, 0.05], [0.09, 0.05, 0.16]);
-    addEllipsoid(layer, 'Feet', [0.21, -0.72, 0.05], [0.09, 0.05, 0.16]);
-  });
-
-  model.visible = true;
-  return model;
-}
-
 function toggleSystem(systemName, isVisible) {
   if (loadedSystems[systemName]) {
     loadedSystems[systemName].visible = isVisible;
@@ -213,18 +126,6 @@ function toggleSystem(systemName, isVisible) {
     return;
   }
   if (!isVisible) return;
-
-  if (systemName === 'tissue') {
-    statusEl.textContent = 'Building tissue model...';
-    const model = createTissueModel();
-    loadedSystems[systemName] = model;
-    scene.add(model);
-    statusEl.textContent = '';
-    applyXrayState();
-    buildStructureList(searchInput.value);
-    fitCameraToVisible();
-    return;
-  }
 
   statusEl.textContent = `Loading ${systemName}... 0%`;
   loader.load(
