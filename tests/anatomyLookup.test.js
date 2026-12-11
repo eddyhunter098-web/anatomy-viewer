@@ -84,3 +84,15 @@ test('every microscopic tissue has a slide and tissue-specific labels', () => {
     assert.ok(tissue.labels.length >= 3, `Incomplete labels for ${tissue.name}`);
   }
 });
+
+test('flashcards prioritize high-yield fields and do not use origin or insertion', () => {
+  const mainSource = readFileSync(fileURLToPath(new URL('../src/main.js', import.meta.url)), 'utf8');
+  const poolStart = mainSource.indexOf('const fields = [');
+  const poolEnd = mainSource.indexOf('];', poolStart);
+  const poolDefinition = mainSource.slice(poolStart, poolEnd);
+  assert.match(poolDefinition, /clinicalRelevance/);
+  assert.match(poolDefinition, /innervation/);
+  assert.match(poolDefinition, /bloodSupply/);
+  assert.doesNotMatch(poolDefinition, /\['origin'/);
+  assert.doesNotMatch(poolDefinition, /\['insertion'/);
+});

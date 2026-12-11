@@ -398,35 +398,80 @@ function createFlashcardQuestionPool() {
     const normalizedName = normalizeAnatomyKey(name);
     if (normalizedName && !entriesByName.has(normalizedName)) entriesByName.set(normalizedName, { name, info });
   });
+
+  tissueData.forEach((tissue) => {
+    const name = tissue.name;
+    const normalizedName = normalizeAnatomyKey(name);
+    if (normalizedName && !entriesByName.has(normalizedName)) {
+      entriesByName.set(normalizedName, {
+        name,
+        info: {
+          location: tissue.location,
+          function: tissue.function,
+          tissueFeatures: tissue.features
+        }
+      });
+    }
+  });
+
   const entries = [...entriesByName.values()];
   const fields = [
-    ['origin', 'origin'],
-    ['insertion', 'insertion'],
-    ['location', 'location'],
-    ['action', 'function'],
-    ['function', 'function'],
-    ['bloodSupply', 'blood supply'],
-    ['innervation', 'innervation'],
-    ['clinicalRelevance', 'clinical relevance']
+    ['clinicalRelevance', 'clinical relevance', 5],
+    ['innervation', 'innervation', 5],
+    ['bloodSupply', 'blood supply', 5],
+    ['location', 'location', 3],
+    ['action', 'function', 3],
+    ['function', 'function', 3],
+    ['tissueFeatures', 'histology and tissue feature', 4]
   ];
   const questions = [];
 
   entries.forEach((entry) => {
-    fields.forEach(([field, label]) => {
+    fields.forEach(([field, label, weight]) => {
       const fact = entry.info[field]?.trim();
-      if (!fact || fact.length > 240) return;
+      if (!fact || fact.length > 280) return;
+      const sourceText = `${entry.name} ${fact}`.toLowerCase();
+      const sourceWords = new Set(sourceText.match(/[a-z]{4,}/g) || []);
+      const rankedCandidates = entries
+        .filter((candidate) => candidate.name !== entry.name)
+        .map((candidate) => {
+          const candidateText = `${candidate.name} ${Object.values(candidate.info).join(' ')}`.toLowerCase();
+          const candidateWords = candidateText.match(/[a-z]{4,}/g) || [];
+          let overlap = 0;
+          candidateWords.forEach((word) => {
+            if (sourceWords.has(word)) overlap++;
+          });
+          const sameFirstWord = candidate.name.toLowerCase().split(/\s+/)[0] === entry.name.toLowerCase().split(/\s+/)[0];
+          return { name: candidate.name, score: overlap * 3 + (sameFirstWord ? 5 : 0) + Math.random() };
+        })
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 3)
+        .map((candidate) => candidate.name);
+
       questions.push({
         name: entry.name,
         label,
         fact,
+        weight,
         choices: shuffleArray([
           entry.name,
-          ...shuffleArray(entries.filter((candidate) => candidate.name !== entry.name).map((candidate) => candidate.name)).slice(0, 3)
+          ...rankedCandidates
         ])
       });
     });
   });
-  return questions;
+
+  const weightedPool = [];
+  const groups = new Map();
+  questions.forEach((question) => {
+    if (!groups.has(question.weight)) groups.set(question.weight, []);
+    groups.get(question.weight).push(question);
+  });
+  [5, 4, 3].forEach((weight) => {
+    const group = groups.get(weight) || [];
+    weightedPool.push(...shuffleArray(group));
+  });
+  return weightedPool;
 }
 
 function shuffleArray(items) {

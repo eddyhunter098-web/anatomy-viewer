@@ -1,4 +1,4 @@
-const BUILD_REVISION = '2026-12-11-microscopic-tissues-v3';
+const BUILD_REVISION = '2026-12-11-flashcards-v4';
 const SHELL_CACHE = `anatomy-viewer-shell-${BUILD_REVISION}`;
 const RUNTIME_CACHE = `anatomy-viewer-runtime-${BUILD_REVISION}`;
 const SHELL_FILES = [
