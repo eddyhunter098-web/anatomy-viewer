@@ -105,3 +105,8 @@ export function formatMeshName(rawName) {
     : cleanSide;
   return getAnatomyInfo(rawName)?.name || displayName.replace(/_/g, ' ');
 }
+
+export function isNervousMeshName(rawName) {
+  if (!rawName) return false;
+  return /(?:\bnerves?\b|\bnerve\b|plexus|ganglion|spinal cord|spinal dura|sympathetic trunk|brain|cerebrum|cerebellum|medulla oblongata|midbrain|pons|thalamus|hypothalamus|amygdaloid|hippocampus|caudate nucleus|lentiform nucleus|choroid plexus)/i.test(rawName);
+}

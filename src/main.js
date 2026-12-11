@@ -5,6 +5,7 @@ import { anatomyData } from './anatomyData.js';
 import {
   formatMeshName,
   getAnatomyInfo,
+  isNervousMeshName,
   normalizeAnatomyKey,
   registerAnatomyNode
 } from './anatomyLookup.js';
@@ -12,6 +13,8 @@ import {
   scene, camera, controls, loader, renderer,
   loadedSystems, interactableMeshes, fitCameraToVisible
 } from './viewer.js';
+import { tissueData } from './tissueData.js';
+import { initTissueViewer, showTissue } from './tissueViewer.js';
 
 const statusEl = document.getElementById('loading-status');
 const connectionStatusEl = document.getElementById('connection-status');
@@ -47,6 +50,12 @@ const flashcardStatusEl = document.getElementById('flashcard-status');
 const leaderboardStatusEl = document.getElementById('leaderboard-status');
 const leaderboardBodyEl = document.getElementById('leaderboard-body');
 const leaderboardRefreshBtn = document.getElementById('leaderboard-refresh');
+const tissuesPage = document.getElementById('tissues-page');
+const tissueListEl = document.getElementById('tissue-list');
+const tissueSearchInput = document.getElementById('tissue-search');
+const tissueStage = document.getElementById('tissue-stage');
+const tissueLabelLayer = document.getElementById('tissue-label-layer');
+const tissueDetailsEl = document.getElementById('tissue-details');
 
 const quizToggleBtn = document.getElementById('quiz-toggle-btn');
 const quizBanner = document.getElementById('quiz-banner');
@@ -101,10 +110,98 @@ function getAnatomicalColor(meshName, systemName) {
     joints: 0x93c5fd,
     lymphoid: 0x22c55e,
     visceral: 0xf97316,
+    tissue: 0xf0c6a5,
     regions: 0xa78bfa,
     'references points and movements': 0x38bdf8
   };
   return fallback[systemName] || 0xe2e8f0;
+}
+
+function createTissueModel() {
+  const model = new THREE.Group();
+  model.name = 'Tissue & Fascia';
+
+  const tissueLayers = [
+    { name: 'Epidermis', color: 0xd9a36f, scale: 1.02, opacity: 0.78 },
+    { name: 'Dermis', color: 0xc98b78, scale: 0.98, opacity: 0.76 },
+    { name: 'Hypodermis', color: 0xe4c66a, scale: 0.94, opacity: 0.72 },
+    { name: 'Deep_fascia', color: 0xdde3d7, scale: 0.89, opacity: 0.58 }
+  ];
+
+  const addEllipsoid = (layer, partName, position, scale) => {
+    const geometry = new THREE.SphereGeometry(1, 24, 16);
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
+      color: layer.color,
+      roughness: 0.72,
+      metalness: 0.01,
+      transparent: true,
+      opacity: layer.opacity,
+      side: THREE.DoubleSide,
+      depthWrite: layer.name === 'Epidermis'
+    }));
+    mesh.name = layer.name;
+    mesh.position.set(...position);
+    mesh.scale.set(
+      scale[0] * layer.scale,
+      scale[1] * layer.scale,
+      scale[2] * layer.scale
+    );
+    mesh.userData.originalColor = layer.color;
+    mesh.userData.system = 'tissue';
+    mesh.userData.peeled = false;
+    mesh.userData.tissuePart = partName;
+    mesh.geometry.computeBoundingBox();
+    mesh.geometry.computeBoundingSphere();
+    registerAnatomyNode(mesh.name);
+    interactableMeshes.push(mesh);
+    model.add(mesh);
+  };
+
+  const addCapsule = (layer, partName, position, radius, length, rotationZ = 0) => {
+    const geometry = new THREE.CapsuleGeometry(radius, length, 8, 16);
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
+      color: layer.color,
+      roughness: 0.72,
+      metalness: 0.01,
+      transparent: true,
+      opacity: layer.opacity,
+      side: THREE.DoubleSide,
+      depthWrite: layer.name === 'Epidermis'
+    }));
+    mesh.name = layer.name;
+    mesh.position.set(...position);
+    mesh.rotation.z = rotationZ;
+    mesh.scale.setScalar(layer.scale);
+    mesh.userData.originalColor = layer.color;
+    mesh.userData.system = 'tissue';
+    mesh.userData.peeled = false;
+    mesh.userData.tissuePart = partName;
+    mesh.geometry.computeBoundingBox();
+    mesh.geometry.computeBoundingSphere();
+    registerAnatomyNode(mesh.name);
+    interactableMeshes.push(mesh);
+    model.add(mesh);
+  };
+
+  tissueLayers.forEach((layer) => {
+    addEllipsoid(layer, 'Head', [0, 1.48, 0], [0.16, 0.21, 0.16]);
+    addEllipsoid(layer, 'Neck', [0, 1.25, 0], [0.09, 0.15, 0.09]);
+    addEllipsoid(layer, 'Torso', [0, 0.91, 0], [0.34, 0.48, 0.18]);
+    addEllipsoid(layer, 'Pelvis', [0, 0.48, 0], [0.31, 0.25, 0.19]);
+    addCapsule(layer, 'Left upper arm', [-0.43, 0.98, 0], 0.075, 0.28, -0.18);
+    addCapsule(layer, 'Right upper arm', [0.43, 0.98, 0], 0.075, 0.28, 0.18);
+    addCapsule(layer, 'Left forearm', [-0.52, 0.56, 0], 0.065, 0.30, -0.12);
+    addCapsule(layer, 'Right forearm', [0.52, 0.56, 0], 0.065, 0.30, 0.12);
+    addCapsule(layer, 'Left thigh', [-0.20, 0.08, 0], 0.105, 0.38);
+    addCapsule(layer, 'Right thigh', [0.20, 0.08, 0], 0.105, 0.38);
+    addCapsule(layer, 'Left lower leg', [-0.21, -0.43, 0], 0.075, 0.42);
+    addCapsule(layer, 'Right lower leg', [0.21, -0.43, 0], 0.075, 0.42);
+    addEllipsoid(layer, 'Feet', [-0.21, -0.72, 0.05], [0.09, 0.05, 0.16]);
+    addEllipsoid(layer, 'Feet', [0.21, -0.72, 0.05], [0.09, 0.05, 0.16]);
+  });
+
+  model.visible = true;
+  return model;
 }
 
 function toggleSystem(systemName, isVisible) {
@@ -116,6 +213,18 @@ function toggleSystem(systemName, isVisible) {
     return;
   }
   if (!isVisible) return;
+
+  if (systemName === 'tissue') {
+    statusEl.textContent = 'Building tissue model...';
+    const model = createTissueModel();
+    loadedSystems[systemName] = model;
+    scene.add(model);
+    statusEl.textContent = '';
+    applyXrayState();
+    buildStructureList(searchInput.value);
+    fitCameraToVisible();
+    return;
+  }
 
   statusEl.textContent = `Loading ${systemName}... 0%`;
   loader.load(
@@ -131,6 +240,11 @@ function toggleSystem(systemName, isVisible) {
         if (child.isMesh) {
           if (child.name.toLowerCase().startsWith('how_to') || child.name.endsWith('g')) {
             child.visible = false;
+            return;
+          }
+          if (systemName === 'visceral' && isNervousMeshName(child.name)) {
+            child.visible = false;
+            child.userData.exportContaminant = 'nervous';
             return;
           }
           if (child.geometry) {
@@ -332,6 +446,65 @@ function createQuizRunId() {
   });
 }
 
+let activeTissueId = '';
+let tissueViewerReady = false;
+
+function renderTissueDetails(item) {
+  tissueDetailsEl.innerHTML = `
+    <h1>${item.name}</h1>
+    <p class="tissue-category">${item.group}</p>
+    <div class="tissue-detail"><strong>Overview</strong><span>${item.description}</span></div>
+    <div class="tissue-detail"><strong>Location</strong><span>${item.location}</span></div>
+    <div class="tissue-detail"><strong>Key features</strong><span>${item.features}</span></div>
+    <div class="tissue-detail"><strong>Function</strong><span>${item.function}</span></div>
+  `;
+}
+
+function selectTissue(item) {
+  activeTissueId = item.id;
+  tissueListEl.querySelectorAll('.tissue-item').forEach((button) => {
+    button.classList.toggle('active', button.dataset.tissueId === item.id);
+  });
+  renderTissueDetails(item);
+  showTissue(item, tissueStage, tissueLabelLayer);
+}
+
+function renderTissueList(filter = '') {
+  const term = filter.trim().toLowerCase();
+  tissueListEl.replaceChildren();
+  const groups = [...new Set(tissueData.map((item) => item.group))];
+  groups.forEach((group) => {
+    const items = tissueData.filter((item) =>
+      item.group === group &&
+      (!term || `${item.name} ${item.description} ${item.location} ${item.features}`.toLowerCase().includes(term))
+    );
+    if (!items.length) return;
+    const heading = document.createElement('div');
+    heading.className = 'tissue-group-title';
+    heading.textContent = group;
+    tissueListEl.appendChild(heading);
+    items.forEach((item) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'tissue-item';
+      button.dataset.tissueId = item.id;
+      button.textContent = item.name;
+      button.classList.toggle('active', item.id === activeTissueId);
+      button.addEventListener('click', () => selectTissue(item));
+      tissueListEl.appendChild(button);
+    });
+  });
+  if (!tissueListEl.children.length) {
+    const empty = document.createElement('div');
+    empty.className = 'tissue-group-title';
+    empty.textContent = 'No matching tissues';
+    tissueListEl.appendChild(empty);
+  }
+}
+
+tissueSearchInput.addEventListener('input', () => renderTissueList(tissueSearchInput.value));
+renderTissueList();
+
 function setAppView(view) {
   document.body.dataset.view = view;
   appTabButtons.forEach((button) => {
@@ -339,7 +512,16 @@ function setAppView(view) {
   });
   studyPage.classList.toggle('hidden', view !== 'flashcards');
   leaderboardPage.classList.toggle('hidden', view !== 'leaderboard');
+  tissuesPage.classList.toggle('hidden', view !== 'tissues');
   if (view === 'leaderboard') loadLeaderboard();
+  if (view === 'tissues') {
+    if (!tissueViewerReady) {
+      initTissueViewer(tissueStage, tissueLabelLayer);
+      tissueViewerReady = true;
+    }
+    const item = tissueData.find((candidate) => candidate.id === activeTissueId) || tissueData[0];
+    selectTissue(item);
+  }
   scheduleMobileUiAutoHide();
 }
 
@@ -1235,7 +1417,7 @@ function initializeApp() {
       checkForUpdates();
       window.setInterval(() => {
         checkForUpdates();
-      }, 60 * 60 * 1000);
+      }, 5 * 60 * 1000);
 
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') checkForUpdates();
@@ -1268,7 +1450,7 @@ function buildStructureList(filterText = '') {
     if (!loadedSystems[mesh.userData.system]?.visible) return;
     const displayName = formatMeshName(mesh.name);
     if (!displayName.toLowerCase().includes(query) && !mesh.name.toLowerCase().includes(query)) return;
-    const structureKey = normalizeAnatomyKey(mesh.name);
+    const structureKey = normalizeAnatomyKey(displayName);
     if (seenNames.has(structureKey)) return;
     seenNames.add(structureKey);
 

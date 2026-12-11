@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { formatMeshName, getAnatomyInfo } from '../src/anatomyLookup.js';
+import { formatMeshName, getAnatomyInfo, isNervousMeshName } from '../src/anatomyLookup.js';
+import { tissueData } from '../src/tissueData.js';
 
 function readModelNames(fileName) {
   const filePath = fileURLToPath(new URL(`../public/models/${fileName}`, import.meta.url));
@@ -54,4 +55,32 @@ test('hip-bone and pubic-symphysis records identify distinct structures', () => 
   assert.match(hipBone.function, /whole hip bone, not the pubis alone/i);
   assert.match(hipBone.location, /ilium, ischium, and pubis/i);
   assert.equal(pubicSymphysis.name, 'Pubic Symphysis');
+});
+
+test('nervous mesh names are distinguishable from visceral meshes', () => {
+  assert.equal(isNervousMeshName('Vagus nerve (X).l'), true);
+  assert.equal(isNervousMeshName('Sympathetic trunk.l'), true);
+  assert.equal(isNervousMeshName('Spinal cord'), true);
+  assert.equal(isNervousMeshName('Stomach'), false);
+  assert.equal(isNervousMeshName('Liver'), false);
+});
+
+test('tissue layers resolve to detailed anatomy records', () => {
+  for (const name of ['Epidermis', 'Dermis', 'Hypodermis', 'Deep_fascia']) {
+    const info = getAnatomyInfo(name);
+    assert.ok(info, `Missing tissue record: ${name}`);
+    assert.ok(info.location && info.function && info.clinicalRelevance, `Incomplete tissue record: ${name}`);
+  }
+});
+
+test('every microscopic tissue has a slide and tissue-specific labels', () => {
+  assert.ok(tissueData.length >= 25);
+  const ids = new Set();
+  for (const tissue of tissueData) {
+    assert.ok(!ids.has(tissue.id), `Duplicate tissue id: ${tissue.id}`);
+    ids.add(tissue.id);
+    assert.ok(tissue.name && tissue.description && tissue.location && tissue.features && tissue.function);
+    assert.ok(tissue.image, `Missing slide for ${tissue.name}`);
+    assert.ok(tissue.labels.length >= 3, `Incomplete labels for ${tissue.name}`);
+  }
 });

@@ -1,5 +1,6 @@
-const SHELL_CACHE = 'anatomy-viewer-shell-v5';
-const RUNTIME_CACHE = 'anatomy-viewer-runtime-v5';
+const BUILD_REVISION = '2026-12-11-microscopic-tissues-v3';
+const SHELL_CACHE = `anatomy-viewer-shell-${BUILD_REVISION}`;
+const RUNTIME_CACHE = `anatomy-viewer-runtime-${BUILD_REVISION}`;
 const SHELL_FILES = [
   './',
   './index.html',
@@ -20,6 +21,43 @@ const MODEL_FILES = [
   './models/regions.glb',
   './models/references points and movements.glb'
 ];
+const TISSUE_SLIDE_FILES = [
+  './tissue-slides/brown-adipose.gif',
+  './tissue-slides/image2.jpeg',
+  './tissue-slides/image3.jpeg',
+  './tissue-slides/image3.png',
+  './tissue-slides/image4.png',
+  './tissue-slides/image5.png',
+  './tissue-slides/image6.jpeg',
+  './tissue-slides/image6.png',
+  './tissue-slides/image7.jpeg',
+  './tissue-slides/image7.png',
+  './tissue-slides/image8.png',
+  './tissue-slides/image9.jpeg',
+  './tissue-slides/image9.png',
+  './tissue-slides/image10.jpeg',
+  './tissue-slides/image10.png',
+  './tissue-slides/image11.png',
+  './tissue-slides/image12.jpeg',
+  './tissue-slides/image12.png',
+  './tissue-slides/image13.png',
+  './tissue-slides/image14.png',
+  './tissue-slides/image15.png',
+  './tissue-slides/image16.png',
+  './tissue-slides/image17.png',
+  './tissue-slides/image18.png',
+  './tissue-slides/image19.png',
+  './tissue-slides/image20.png',
+  './tissue-slides/image21.png',
+  './tissue-slides/image22.png'
+];
+const EXTERNAL_TISSUE_SLIDES = [
+  'https://upload.wikimedia.org/wikipedia/commons/b/b6/Blood_smear_labelled.png',
+  'https://upload.wikimedia.org/wikipedia/commons/d/da/Lymph_node_histology.jpg',
+  'https://upload.wikimedia.org/wikipedia/commons/6/60/Histology_of_Spleen.jpg',
+  'https://upload.wikimedia.org/wikipedia/commons/6/6c/Histology_of_thymus.jpg',
+  'https://upload.wikimedia.org/wikipedia/commons/1/16/Tecido_adiposo_multilocular_brown_adipose_tissue.gif'
+];
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(SHELL_CACHE);
@@ -27,6 +65,14 @@ self.addEventListener('install', (event) => {
       SHELL_FILES.map((path) =>
         cache.add(new URL(path, self.registration.scope).href)
       )
+    );
+    await Promise.allSettled(
+      TISSUE_SLIDE_FILES.map((path) =>
+        cache.add(new URL(path, self.registration.scope).href)
+      )
+    );
+    await Promise.allSettled(
+      EXTERNAL_TISSUE_SLIDES.map((url) => cache.add(url))
     );
 
     const appShellUrl = new URL('./index.html', self.registration.scope).href;
@@ -80,7 +126,27 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   const requestUrl = new URL(request.url);
-  if (request.method !== 'GET' || requestUrl.origin !== self.location.origin) return;
+  if (request.method !== 'GET') return;
+
+  if (requestUrl.origin === 'https://upload.wikimedia.org') {
+    event.respondWith((async () => {
+      const cached = await caches.match(request);
+      if (cached) return cached;
+      try {
+        const response = await fetch(request);
+        if (response.ok) {
+          const cache = await caches.open(RUNTIME_CACHE);
+          await cache.put(request, response.clone());
+        }
+        return response;
+      } catch (error) {
+        return cached || Response.error();
+      }
+    })());
+    return;
+  }
+
+  if (requestUrl.origin !== self.location.origin) return;
 
   if (request.mode === 'navigate') {
     const appShell = new URL('./index.html', self.registration.scope).href;
@@ -98,6 +164,19 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith((async () => {
+    if (requestUrl.pathname.toLowerCase().endsWith('.glb')) {
+      try {
+        const networkResponse = await fetch(request, { cache: 'reload' });
+        if (networkResponse.ok) {
+          const modelCache = await caches.open(RUNTIME_CACHE);
+          await modelCache.put(request, networkResponse.clone());
+          return networkResponse;
+        }
+      } catch (error) {
+        console.warn('Network model unavailable, trying cache.', error);
+      }
+    }
+
     const cached = await caches.match(request);
     if (cached) return cached;
 

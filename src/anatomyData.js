@@ -245,6 +245,44 @@ export const anatomyData = {
     clinicalRelevance: "Lateral ankle sprains commonly involve the anterior talofibular ligament."
   },
 
+  // ================= TISSUE & FASCIA =================
+  Epidermis: {
+    name: "Epidermis",
+    location: "Outermost skin layer covering the entire body surface.",
+    relations: "Overlies the dermis and contains keratinized stratified epithelium.",
+    function: "Provides a protective barrier against friction, pathogens, ultraviolet exposure, and water loss.",
+    bloodSupply: "Avascular; nutrients diffuse from the dermal papillary plexus.",
+    innervation: "Free nerve endings and sensory nerve fibers in the overlying skin.",
+    clinicalRelevance: "Burn depth is commonly classified by the extent of epidermal and dermal injury."
+  },
+  Dermis: {
+    name: "Dermis",
+    location: "Connective-tissue layer immediately beneath the epidermis.",
+    relations: "Contains papillary and reticular connective tissue, vessels, nerves, glands, and hair follicles.",
+    function: "Provides tensile strength, elasticity, vascular support, sensation, and thermoregulation.",
+    bloodSupply: "Subpapillary and cutaneous vascular plexuses.",
+    innervation: "Somatic sensory endings and autonomic fibers supplying vessels and glands.",
+    clinicalRelevance: "Deep dermal injury can impair sensation and thermoregulation and may require grafting."
+  },
+  Hypodermis: {
+    name: "Hypodermis (Subcutaneous Tissue)",
+    location: "Deep to the dermis and superficial to investing deep fascia.",
+    relations: "A layer of adipose and loose connective tissue that varies in thickness by region.",
+    function: "Stores energy, cushions underlying structures, insulates the body, and permits skin mobility.",
+    bloodSupply: "Superficial vessels and fat-related microvasculature.",
+    innervation: "Cutaneous nerves and autonomic fibers.",
+    clinicalRelevance: "Subcutaneous fat influences medication absorption and pressure-injury risk."
+  },
+  Deep_fascia: {
+    name: "Deep Fascia",
+    location: "Dense connective-tissue sheet surrounding muscles and other deep structures.",
+    relations: "Continuous between regions and divided into investing, intermuscular, and retinacular layers.",
+    function: "Transmits force, separates and supports muscles, compartmentalizes structures, and helps venous return.",
+    bloodSupply: "Regional perforating and muscular vessels.",
+    innervation: "Proprioceptive and autonomic innervation varies by region.",
+    clinicalRelevance: "Compartment pressure can compromise perfusion and requires urgent decompression."
+  },
+
   // ================= MUSCULAR SYSTEM =================
   Sternocleidomastoid_muscle: {
     name: "Sternocleidomastoid",
